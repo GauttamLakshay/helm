@@ -1,0 +1,87 @@
+import { contextBridge, ipcRenderer } from 'electron';
+import type { HelmAPI } from '../shared/ipc';
+import type { TimelineEvent } from '../shared/types';
+
+const api: HelmAPI = {
+  pickDirectory: () => ipcRenderer.invoke('helm:pickDirectory'),
+  getAppInfo: () => ipcRenderer.invoke('helm:getAppInfo'),
+
+  listProjects: () => ipcRenderer.invoke('helm:listProjects'),
+  createProject: (input) => ipcRenderer.invoke('helm:createProject', input),
+  updateProject: (projectId, patch) => ipcRenderer.invoke('helm:updateProject', projectId, patch),
+  deleteProject: (projectId) => ipcRenderer.invoke('helm:deleteProject', projectId),
+  getProjectState: (projectId) => ipcRenderer.invoke('helm:getProjectState', projectId),
+
+  saveAgent: (input) => ipcRenderer.invoke('helm:saveAgent', input),
+  deleteAgent: (agentId) => ipcRenderer.invoke('helm:deleteAgent', agentId),
+
+  estimateWorkflow: (input) => ipcRenderer.invoke('helm:estimateWorkflow', input),
+  startWorkflow: (input) => ipcRenderer.invoke('helm:startWorkflow', input),
+  pauseWorkflow: (runId) => ipcRenderer.invoke('helm:pauseWorkflow', runId),
+  resumeWorkflow: (runId) => ipcRenderer.invoke('helm:resumeWorkflow', runId),
+  cancelWorkflow: (runId) => ipcRenderer.invoke('helm:cancelWorkflow', runId),
+  resolveApproval: (approvalId, decision) => ipcRenderer.invoke('helm:resolveApproval', approvalId, decision),
+
+  getGitStatus: (projectId) => ipcRenderer.invoke('helm:getGitStatus', projectId),
+  getFileDiff: (projectId, relativePath) => ipcRenderer.invoke('helm:getFileDiff', projectId, relativePath),
+  createSnapshot: (projectId, label) => ipcRenderer.invoke('helm:createSnapshot', projectId, label),
+  rollbackSnapshot: (projectId, snapshotId) => ipcRenderer.invoke('helm:rollbackSnapshot', projectId, snapshotId),
+  runProjectTests: (projectId, command) => ipcRenderer.invoke('helm:runProjectTests', projectId, command),
+
+  saveMemory: (input) => ipcRenderer.invoke('helm:saveMemory', input),
+  deleteMemory: (memoryId) => ipcRenderer.invoke('helm:deleteMemory', memoryId),
+
+  listCredentialStatuses: () => ipcRenderer.invoke('helm:listCredentialStatuses'),
+  saveProviderConfig: (input) => ipcRenderer.invoke('helm:saveProviderConfig', input),
+  revokeProviderCredential: (providerId) => ipcRenderer.invoke('helm:revokeProviderCredential', providerId),
+  testProviderConnection: (providerId) => ipcRenderer.invoke('helm:testProviderConnection', providerId),
+  listAuditLogs: (projectId) => ipcRenderer.invoke('helm:listAuditLogs', projectId),
+
+  onEvent: (listener) => {
+    const handler = (_evt: Electron.IpcRendererEvent, payload: TimelineEvent) => listener(payload);
+    ipcRenderer.on('helm:event', handler);
+    return () => ipcRenderer.removeListener('helm:event', handler);
+  },
+  onStateChanged: (listener) => {
+    const handler = (_evt: Electron.IpcRendererEvent, payload: { projectId: string }) => listener(payload);
+    ipcRenderer.on('helm:stateChanged', handler);
+    return () => ipcRenderer.removeListener('helm:stateChanged', handler);
+  },
+
+  getOptimizerOverview: (projectId) => ipcRenderer.invoke('helm:getOptimizerOverview', projectId),
+  compileContextPreview: (projectId, objective, mode) => ipcRenderer.invoke('helm:compileContextPreview', projectId, objective, mode),
+  evaluateDelegation: (projectId, objective, mode) => ipcRenderer.invoke('helm:evaluateDelegation', projectId, objective, mode),
+  runVerification: (projectId) => ipcRenderer.invoke('helm:runVerification', projectId),
+  recordRoutingFeedback: (projectId, providerId, model, category, accepted) =>
+    ipcRenderer.invoke('helm:recordRoutingFeedback', projectId, providerId, model, category, accepted),
+  setProviderTokenLimit: (providerId, maxTokens) => ipcRenderer.invoke('helm:setProviderTokenLimit', providerId, maxTokens),
+  runBenchmark: (projectId, taskTitle, objective, simulated) =>
+    ipcRenderer.invoke('helm:runBenchmark', projectId, taskTitle, objective, simulated),
+  getHostStatuses: () => ipcRenderer.invoke('helm:getHostStatuses'),
+  connectHost: (host, workspacePath) => ipcRenderer.invoke('helm:connectHost', host, workspacePath),
+  disconnectHost: (host) => ipcRenderer.invoke('helm:disconnectHost', host),
+  verifyHost: (host, workspacePath) => ipcRenderer.invoke('helm:verifyHost', host, workspacePath),
+  listNativeSessions: () => ipcRenderer.invoke('helm:listNativeSessions'),
+  listNativeTasks: (projectId) => ipcRenderer.invoke('helm:listNativeTasks', projectId),
+  reorderAgents: (projectId, orderedIds) => ipcRenderer.invoke('helm:reorderAgents', projectId, orderedIds),
+
+  getHeadState: (projectId) => ipcRenderer.invoke('helm:getHeadState', projectId),
+  setHeadAgent: (projectId, agentId) => ipcRenderer.invoke('helm:setHeadAgent', projectId, agentId),
+  sendHeadMessage: (input) => ipcRenderer.invoke('helm:sendHeadMessage', input),
+  newHeadSession: (projectId, title) => ipcRenderer.invoke('helm:newHeadSession', projectId, title),
+
+  getSupervisorState: (projectId) => ipcRenderer.invoke('helm:getSupervisorState', projectId),
+  configureSupervisor: (projectId, patch) => ipcRenderer.invoke('helm:configureSupervisor', projectId, patch),
+  reviewWithSupervisor: (projectId, trigger, contextLevel, force) =>
+    ipcRenderer.invoke('helm:reviewWithSupervisor', projectId, trigger, contextLevel, force),
+  sendSupervisorMessage: (projectId, message, contextLevel) =>
+    ipcRenderer.invoke('helm:sendSupervisorMessage', projectId, message, contextLevel),
+  deliverSupervisorReportToHead: (projectId, reportId) =>
+    ipcRenderer.invoke('helm:deliverSupervisorReportToHead', projectId, reportId),
+  scanArtifacts: (projectId, extractVideoKeyframes) =>
+    ipcRenderer.invoke('helm:scanArtifacts', projectId, extractVideoKeyframes),
+  runSupervisorComparison: (projectId, taskTitle, simulated) =>
+    ipcRenderer.invoke('helm:runSupervisorComparison', projectId, taskTitle, simulated),
+};
+
+contextBridge.exposeInMainWorld('helm', api);

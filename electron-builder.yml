@@ -1,0 +1,25 @@
+appId: com.helm.desktop
+productName: Helm
+directories:
+  output: release
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - python-sidecar/**/*
+  - package.json
+extraResources:
+  - from: python-sidecar
+    to: python-sidecar
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  shortcutName: Helm
