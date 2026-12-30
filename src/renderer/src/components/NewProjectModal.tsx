@@ -9,6 +9,7 @@ interface NewProjectModalProps {
 }
 
 const PRESETS: Array<{ id: NonNullable<CreateProjectInput['preset']>; title: string; subtitle: string }> = [
+  { id: 'relay', title: 'Local Relay · No API', subtitle: 'Connect local tools or paste replies from any chat. Only relay agents allowed.' },
   { id: 'mock-pair', title: 'Mock demo (3 agents)', subtitle: 'No API key required · Architect, Developer, Reviewer' },
   { id: 'codex-claude', title: 'Codex + Claude', subtitle: 'Claude Agent + Codex Builder + Claude API Reviewer' },
   { id: 'antigravity-claude', title: 'Antigravity + Claude', subtitle: 'Google Antigravity sidecar + Claude Agent SDK' },
@@ -20,7 +21,7 @@ const PRESETS: Array<{ id: NonNullable<CreateProjectInput['preset']>; title: str
 export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPickDirectory, onCreate }) => {
   const [name, setName] = useState('');
   const [workspacePath, setWorkspacePath] = useState('');
-  const [preset, setPreset] = useState<NonNullable<CreateProjectInput['preset']>>('mock-pair');
+  const [preset, setPreset] = useState<NonNullable<CreateProjectInput['preset']>>('relay');
   const [budgetTokens, setBudgetTokens] = useState(250000);
   const [budgetUsd, setBudgetUsd] = useState(10);
   const [busy, setBusy] = useState(false);
@@ -51,7 +52,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
         workspacePath: workspacePath.trim(),
         preset,
         budgetTokens,
-        budgetUsd,
+        budgetUsd: preset === 'relay' ? 0 : budgetUsd,
         operationMode: 'balanced',
         defaultWorkflowMode: 'sequential',
       });
@@ -70,7 +71,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
           <div>
             <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 600 }}>Open local workspace</h2>
             <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
-              Agents are sandboxed to the directory you select.
+              Use a trusted folder. External tools run with their own permissions.
             </div>
           </div>
           <button className="btn-icon" onClick={onClose}>
@@ -140,7 +141,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
                 onChange={(e) => setBudgetTokens(Number(e.target.value) || 0)}
               />
             </div>
-            <div className="field">
+            {preset !== 'relay' && <div className="field">
               <label>USD budget</label>
               <input
                 className="input mono"
@@ -150,7 +151,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
                 value={budgetUsd}
                 onChange={(e) => setBudgetUsd(Number(e.target.value) || 0)}
               />
-            </div>
+            </div>}
           </div>
 
           {error && <div className="tag tag-err" style={{ padding: '6px 10px', borderRadius: 7 }}>{error}</div>}

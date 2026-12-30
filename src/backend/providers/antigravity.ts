@@ -94,8 +94,8 @@ export function probeAgyCli(forceRefresh = false): { installed: boolean; binPath
 
 function mapModelForAgy(model: string | undefined, reasoningLevel: string): string {
   const clean = (model ?? '').trim();
-  if (clean && AGY_DEFAULT_MODELS.includes(clean)) return clean;
-  if (clean.startsWith('gemini-helium-') || clean.startsWith('gemini-4-hydrogen-')) return clean;
+  // Never substitute a different family for an explicit model ID.
+  if (clean) return clean;
   if (reasoningLevel === 'low' || reasoningLevel === 'none') return 'gemini-helium-low';
   if (reasoningLevel === 'high') return 'gemini-helium-high';
   return 'gemini-helium-medium';

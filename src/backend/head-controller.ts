@@ -1,3 +1,4 @@
+import { selectWorker } from './relay-routing';
 import crypto from 'node:crypto';
 import { z } from 'zod';
 import { estimateCostUsd } from '../shared/pricing';
@@ -38,6 +39,7 @@ const CALL_TIMEOUT_MS = 120_000;
 const DelegateActionSchema = z.object({
   action: z.literal('delegate'),
   target: z.string().min(1),
+  model: z.string().trim().min(1).optional(),
   role: z
     .enum([
       'architect',
@@ -64,6 +66,7 @@ const FanoutActionSchema = z.object({
     .array(
       z.object({
         target: z.string().optional(),
+        model: z.string().trim().min(1).optional(),
         role: z
           .enum([
             'architect',
@@ -430,6 +433,7 @@ export class HeadController {
       simulated: false,
     });
 
+    const workers = project.relayOnly ? this.providers.relay.workers(project.id) : [];
     const rosterSummary = specialists.map((s) => {
       const cat = classifyTaskCategory(message);
       const stat = this.db.getRoutingStat(s.providerId, s.model, cat);
@@ -438,6 +442,8 @@ export class HeadController {
         name: s.name,
         providerId: s.providerId,
         model: s.model,
+        workers: workers.filter(w => w.channel === s.model).map(({host, models, policy, specialty}) =>
+          ({host, models, policy, specialty})),
         role: s.role,
         tokenBudget: s.tokenBudget,
         measuredAttempts: stat?.attempts ?? 0,
@@ -451,7 +457,9 @@ export class HeadController {
         ? buildTransitionBrief(priorMessages, memory, null, headAgent.name)
         : '');
 
-    const systemPrompt = this.buildHeadSystemPrompt(headAgent, specialists, mode);
+    const systemPrompt = this.buildHeadSystemPrompt(headAgent, specialists, mode) + (workers.length
+      ? '\nFor live relay workers, target auto or a listed host. Optionally set "model" to an exact listed ID. Reserve workers require explicit selection.'
+      : '');
     const allDelegations: HeadDelegationTrace[] = [];
     const seenDelegationFingerprints = new Set<string>();
     let lastVerification: VerificationReport | null = null;
@@ -558,6 +566,7 @@ export class HeadController {
             ? [
                 {
                   target: action.target,
+                  model: action.model,
                   role: action.role,
                   objective: action.objective,
                   files: action.files,
@@ -584,6 +593,8 @@ export class HeadController {
               diffText,
               memory,
               target: t.target ?? 'auto',
+              model: t.model,
+              caller: headRes.workerHost,
               role: t.role,
               objective: t.objective,
               files: t.files,
@@ -707,6 +718,8 @@ export class HeadController {
     diffText: string;
     memory: MemoryEntry[];
     target: string;
+    model?: string;
+    caller?: string;
     role?: AgentRoleId;
     objective: string;
     files?: string[];
@@ -723,11 +736,27 @@ export class HeadController {
 
     const fp = crypto
       .createHash('sha1')
-      .update(`${args.target.toLowerCase()}|${args.role ?? ''}|${args.objective.trim().toLowerCase()}`)
+      .update(`${args.target.toLowerCase()}|${args.model ?? ''}|${args.role ?? ''}|${args.objective.trim().toLowerCase()}`)
       .digest('hex')
       .slice(0, 12);
 
-    const specialist = this.resolveSpecialistTarget(args.target, args.role, args.specialists, args.advisory);
+    let specialist = this.resolveSpecialistTarget(args.target, args.role, args.specialists, args.advisory);
+    let relayRoute: import('../shared/types').RelayRoute | undefined;
+    let routeError: string | undefined;
+    if (this.db.getProject(args.projectId)?.relayOnly) {
+      const workers = this.providers.relay.workers(args.projectId);
+      const named = args.specialists.find(a => [a.name, a.id, a.model].some(v => v.toLowerCase() === args.target.toLowerCase()));
+      if (args.model || (workers.length && (!named || workers.some(w => w.channel === named.model)))) {
+        try {
+          const { worker, model, agent } = selectWorker(this.db, workers, args.specialists, { ...args, category });
+          relayRoute = { workerId: worker.id, channel: worker.channel, host: worker.host, model };
+          specialist = { ...agent, model: worker.host + ':' + model };
+        } catch (error) {
+          specialist = null;
+          routeError = String(error);
+        }
+      } else if (args.target !== 'auto') specialist = named ?? null;
+    }
     const overrodeAdvisory = Boolean(
       specialist &&
         args.target.trim().toLowerCase() !== 'auto' &&
@@ -819,7 +848,7 @@ export class HeadController {
         advisoryReason: args.advisory.reason,
         overrodeAdvisory: false,
         status: 'failed',
-        summary: `No enabled specialist matched "${args.target}".`,
+        summary: routeError ?? `No enabled specialist matched "${args.target}".`,
         contextTokensEst: 0,
         inputTokens: null,
         outputTokens: null,
@@ -828,7 +857,7 @@ export class HeadController {
         simulated: false,
         durationMs: Date.now() - startedAt,
         verificationPassed: null,
-        error: `Specialist "${args.target}" not found.`,
+        error: routeError ?? `Specialist "${args.target}" not found.`,
       };
     }
 
@@ -917,6 +946,7 @@ export class HeadController {
 
     try {
       const res = await this.invokeAgent({
+        relayRoute,
         projectId: args.projectId,
         workspacePath: execWorkspacePath,
         budgetTokens: args.budgetTokens,
@@ -1023,6 +1053,7 @@ export class HeadController {
   }
 
   private async invokeAgent(args: {
+    relayRoute?: import('../shared/types').RelayRoute;
     projectId: string;
     workspacePath: string;
     budgetTokens: number;
@@ -1046,6 +1077,7 @@ export class HeadController {
     usageAvailable: boolean;
     simulated: boolean;
     changedFiles?: string[];
+    workerHost?: string;
   }> {
     const taskId = newId('hcall');
     const usageNow = this.db.getUsageSummary(args.projectId);
@@ -1073,12 +1105,13 @@ export class HeadController {
 
     const adapter = this.providers.get(args.agent.providerId);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), args.agent.providerId === 'relay' ? 900_000 : CALL_TIMEOUT_MS);
     const startedAt = Date.now();
 
     try {
       const result = await adapter.run({
         runId: 'head-session',
+        relayRoute: args.relayRoute,
         taskId,
         agent: args.agent,
         workspacePath: args.workspacePath,
@@ -1156,6 +1189,7 @@ export class HeadController {
         usageAvailable: result.usageAvailable,
         simulated: result.simulated,
         changedFiles: result.changedFiles,
+        workerHost: typeof result.rawMetadata?.host === 'string' ? result.rawMetadata.host : undefined,
       };
     } catch (err) {
       this.budget.release(reserve.reservation);

@@ -1,0 +1,11 @@
+{
+  "manifest_version": 3,
+  "name": "Helm · Local Relay",
+  "version": "1.0.0",
+  "description": "Send selected text or a prompt to a paired Helm desktop project.",
+  "permissions": ["sidePanel", "contextMenus", "storage"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "action": {"default_title": "Open Helm"},
+  "background": {"service_worker": "background.js"},
+  "side_panel": {"default_path": "panel.html"}
+}

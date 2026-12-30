@@ -10,11 +10,24 @@ import { OpenAiApiAdapter } from './openai-api';
 import type { ProviderAdapter, ProviderCredentials } from './types';
 
 export class ProviderRegistry {
+  private readonly running = new Set<import('./types').ProviderRunRequest>();
+
+  activity(projectId: string): import('../../shared/types').AgentActivity[] {
+    const jobs = this.relay.list(projectId);
+    return [...this.running].filter(req => req.agent.projectId === projectId).map(req => {
+      const channel = req.relayRoute?.channel ?? req.agent.model;
+      const job = jobs.find(j => j.taskId === req.taskId);
+      return { agentId: req.agent.id, name: job?.route?.host ?? req.agent.name, channel,
+        status: job?.asking ? 'asking' : job && !job.route ? 'waiting' : 'working' };
+    });
+  }
+
   private readonly adapters: Map<ProviderId, ProviderAdapter>;
   private readonly antigravity = new AntigravitySidecarAdapter();
 
-  constructor(private readonly credentialLookup: (providerId: ProviderId) => ProviderCredentials) {
+  constructor(private readonly credentialLookup: (providerId: ProviderId) => ProviderCredentials, readonly relay: import('./relay').LocalRelay) {
     this.adapters = new Map<ProviderId, ProviderAdapter>([
+      ['relay', relay],
       ['mock', new MockProviderAdapter()],
       ['codex', new CodexSdkAdapter()],
       ['claude-agent', new ClaudeAgentSdkAdapter()],
@@ -24,6 +37,16 @@ export class ProviderRegistry {
       ['local-openai', new LocalOpenAIAdapter()],
       ['antigravity', this.antigravity],
     ]);
+    // Track calls from every execution path, including Head AI and reviews.
+    for (const adapter of this.adapters.values()) {
+      const run = adapter.run.bind(adapter);
+      adapter.run = async req => {
+        this.running.add(req);
+        this.relay.onChange();
+        try { return await run(req); }
+        finally { this.running.delete(req); this.relay.onChange(); }
+      };
+    }
   }
 
   get(providerId: ProviderId): ProviderAdapter {
@@ -33,7 +56,7 @@ export class ProviderRegistry {
   }
 
   getCredentials(providerId: ProviderId): ProviderCredentials {
-    return this.credentialLookup(providerId);
+    return providerId === 'relay' ? {} : this.credentialLookup(providerId);
   }
 
   async testConnection(providerId: ProviderId): Promise<ProviderConnectionResult> {
@@ -42,6 +65,7 @@ export class ProviderRegistry {
   }
 
   async shutdown(): Promise<void> {
+    this.relay.shutdown();
     await this.antigravity.shutdown();
   }
 }

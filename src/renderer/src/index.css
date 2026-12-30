@@ -1262,3 +1262,25 @@ input[type='checkbox']:checked::after {
   gap: 12px;
   flex-wrap: wrap;
 }
+
+.relay-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  user-select: text;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+}
+.relay-panel strong, .relay-panel summary { color: var(--ink-primary); }
+.relay-panel summary { cursor: pointer; font-weight: 600; }
+.relay-panel textarea { min-height: 110px; resize: vertical; line-height: 1.45; }
+.relay-panel code {
+  display: block;
+  padding: 10px;
+  border-radius: 6px;
+  background: var(--bg-code);
+  overflow-wrap: anywhere;
+  margin-bottom: 8px;
+}
+.relay-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }

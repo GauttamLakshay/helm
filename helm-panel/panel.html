@@ -1,0 +1,19 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Helm</title>
+<style>
+body{background:#161819;color:#eee;font:14px/1.55 system-ui;padding:14px;margin:auto;max-width:550px}
+strong{font-size:20px} label,summary{color:#c0c8c7} button,summary{cursor:pointer}
+input,button,textarea{display:block;box-sizing:border-box;width:100%;padding:10px;border:1px solid #3b4243;border-radius:9px;background:#232829;color:#eee;font:inherit;margin:5px 0 14px}
+button{background:#8ee7c6;color:#0d2521;font-weight:650}button:disabled{opacity:.55}
+#answer{white-space:pre-wrap;overflow-wrap:anywhere} #status{color:#8ee7c6} details{margin-bottom:20px}
+</style></head><body>
+<strong>Helm</strong><p id="project">No project paired</p>
+<details open><summary>Pair with desktop</summary>
+<label>Session code<input type="password" autocomplete="off" id="code"></label>
+<button id="link">Pair project</button></details>
+<label>Assistant<input id="host" placeholder="auto"></label>
+<label>Model ID<input id="model" placeholder="Choose automatically"></label>
+<label>Task<textarea id="task" rows="6" maxlength="16000" placeholder="Type here or right-click selected text and choose Use selection in Helm"></textarea></label>
+<label><input style="display:inline;width:auto" type="checkbox" id="context"> Include project excerpts and memory</label>
+<button id="send">Send to Helm</button>
+<p id="status" role="status"></p><div id="answer"></div>
+<script src="panel.js"></script></body></html>

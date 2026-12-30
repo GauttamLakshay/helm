@@ -6,6 +6,8 @@ import { getProviderKindLabel, PROVIDER_BY_ID, PROVIDER_CATALOG } from '@shared/
 import { ROLE_BY_ID, ROLE_TEMPLATES } from '@shared/roles';
 
 interface AgentConfigDrawerProps {
+  children?: React.ReactNode;
+  relayOnly?: boolean;
   projectId: string;
   agents: AgentConfig[];
   providerStatuses?: Record<string, 'connected' | 'unconfigured' | 'unavailable' | 'error'>;
@@ -28,6 +30,8 @@ const ALL_TOOLS = [
 ];
 
 export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
+  children,
+  relayOnly,
   projectId,
   agents,
   providerStatuses,
@@ -59,8 +63,8 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
     setEditing({
       projectId,
       name: 'New Developer',
-      providerId: 'mock',
-      model: PROVIDER_BY_ID.mock.defaultModels[1],
+      providerId: relayOnly ? 'relay' : 'mock',
+      model: relayOnly ? 'builder' : PROVIDER_BY_ID.mock.defaultModels[1],
       role: role.id,
       instructions: role.defaultInstructions,
       reasoningLevel: role.defaultReasoning,
@@ -154,6 +158,7 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
       </div>
 
       <div style={{ flex: 1, overflowY: 'auto' }}>
+        {children}
         {agents.length === 0 && (
           <div style={{ color: 'var(--ink-faint)', fontSize: 12, padding: 18, textAlign: 'center' }}>
             No agents configured yet.
@@ -284,7 +289,7 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
                       });
                     }}
                   >
-                    {PROVIDER_CATALOG.map((p) => (
+                    {PROVIDER_CATALOG.filter(p => !relayOnly || p.id === 'relay').map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.name} ({getProviderKindLabel(p.kind)})
                       </option>
@@ -292,10 +297,11 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
                   </select>
                 </div>
                 <div className="field">
-                  <label>Model</label>
+                  <label>{editing.providerId === 'relay' ? 'Relay channel' : 'Model'}</label>
                   <input
                     className="input mono"
                     list="ab-model-suggestions"
+                    {...(editing.providerId === 'relay' ? { required: true, pattern: '[a-z][a-z0-9_\\-]{0,47}', title: 'Lowercase channel name, e.g. builder' } : {})}
                     value={editing.model}
                     onChange={(e) => setEditing({ ...editing, model: e.target.value })}
                   />

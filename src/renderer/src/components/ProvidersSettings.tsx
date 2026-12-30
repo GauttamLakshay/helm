@@ -15,6 +15,7 @@ import { getProviderKindLabel, PROVIDER_CATALOG } from '@shared/providers';
 import { formatTime } from '../lib/format';
 
 interface ProvidersSettingsProps {
+  relayOnly?: boolean;
   encryptionBackend: string;
   statuses: ProviderCredentialStatus[];
   auditLogs: AuditLogEntry[];
@@ -47,6 +48,7 @@ const TRIGGER_LABELS: Record<HostSetupStatus['executionTrigger'], string> = {
 };
 
 export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
+  relayOnly,
   encryptionBackend,
   statuses,
   auditLogs,
@@ -88,6 +90,12 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 22 }}>
+      {relayOnly ? (
+        <div className="surface">
+          <strong>Local Relay only</strong>
+          <p>Use Local Relay in the top bar to connect assistants. This project has no API provider fallback.</p>
+        </div>
+      ) : <>
       <div style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
         <div>
           <h2 style={{ margin: '0 0 3px', fontSize: 16, fontWeight: 600, letterSpacing: '-0.02em' }}>Providers & credentials</h2>
@@ -128,7 +136,7 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
 
               <div style={{ fontSize: 11, color: 'var(--ink-muted)' }}>{caps}</div>
 
-              {p.id !== 'mock' && (
+              {p.id !== 'mock' && p.id !== 'relay' && (
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   <div style={{ display: 'flex', gap: 6 }}>
                     <input
@@ -166,7 +174,7 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 2 }}>
                 <span className="mono" style={{ fontSize: 11, color: st?.hasSecret ? '#34d399' : 'var(--ink-faint)' }}>
-                  {p.id === 'mock' ? 'Built-in simulator' : st?.hasSecret ? `Saved ${st.secretHint}` : 'Not stored'}
+                  {p.id === 'relay' ? 'No credentials' : p.id === 'mock' ? 'Built-in simulator' : st?.hasSecret ? `Saved ${st.secretHint}` : 'Not stored'}
                 </span>
                 <button className="btn btn-sm" onClick={() => handleTest(p.id)} disabled={testingId === p.id}>
                   {testingId === p.id ? 'Testing…' : 'Test'}
@@ -372,6 +380,7 @@ Pass file names or includeDiff=true rather than full transcripts. Only call helm
 Save durable decisions with helm_memory_write.`}</pre>
       </div>
 
+      </>}
       {/* Audit log */}
       <div>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>

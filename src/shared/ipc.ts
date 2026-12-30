@@ -49,7 +49,7 @@ export interface CreateProjectInput {
   budgetTokens?: number;
   budgetUsd?: number;
   testCommand?: string;
-  preset?: 'mock-pair' | 'codex-claude' | 'antigravity-claude' | 'gemini-openai' | 'local-cloud' | 'empty';
+  preset?: 'relay' | 'mock-pair' | 'codex-claude' | 'antigravity-claude' | 'gemini-openai' | 'local-cloud' | 'empty';
 }
 
 export interface SaveAgentInput {
@@ -87,6 +87,16 @@ export interface SaveMemoryInput {
 }
 
 export interface HelmAPI {
+  launchAccess(projectId: string, access: import('./types').LaunchAccess): Promise<void>;
+  addLauncher(projectId: string, spec: import('./types').LaunchSpec): Promise<void>;
+  removeLauncher(projectId: string, id: string): Promise<void>;
+  agentActivity(projectId: string): Promise<import('./types').AgentActivity[]>;
+  pairPanel(projectId: string, enabled: boolean): Promise<string>;
+  relayState(projectId: string): Promise<{folder: string; jobs: import('./types').RelayJob[]; worker: string; gguf: string;
+    settings: import('./types').LaunchSettings; extension: string; paired: boolean;
+    workers: import('./types').RelayWorker[]; client: string; dataDir: string}>;
+  replyRelay(projectId: string, id: string, reply: string | null): Promise<void>;
+  onRelayChange(listener: () => void): () => void;
   // Dialog / Workspace helpers
   pickDirectory(): Promise<string | null>;
   getAppInfo(): Promise<{ version: string; platform: string; dataDir: string; encryptionBackend: string }>;

@@ -98,6 +98,11 @@ export class HelmDB {
         updated_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS launch_settings (
+        project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        settings TEXT NOT NULL
+      );
+
       CREATE TABLE IF NOT EXISTS agents (
         id TEXT PRIMARY KEY,
         project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
@@ -568,6 +573,9 @@ export class HelmDB {
 
     // Non-destructive column migrations for older databases.
     const cols = this.db.prepare('PRAGMA table_info(projects)').all() as Array<{ name: string }>;
+    if (!cols.some((c) => c.name === 'relay_only')) {
+      this.db.exec('ALTER TABLE projects ADD COLUMN relay_only INTEGER NOT NULL DEFAULT 0;');
+    }
     if (!cols.some((c) => c.name === 'head_agent_id')) {
       this.db.exec('ALTER TABLE projects ADD COLUMN head_agent_id TEXT;');
     }
@@ -592,6 +600,16 @@ export class HelmDB {
     return rows.map(mapProject);
   }
 
+  launchSettings(projectId: string): import('../shared/types').LaunchSettings {
+    const row = this.db.prepare('SELECT settings FROM launch_settings WHERE project_id = ?').get(projectId) as {settings: string} | undefined;
+    return row ? JSON.parse(row.settings) : { access: 'ask', profiles: [] };
+  }
+
+  saveLaunchSettings(projectId: string, settings: import('../shared/types').LaunchSettings) {
+    if (!this.getProject(projectId)?.relayOnly) throw new Error('Select a Local Relay project.');
+    this.db.prepare('INSERT OR REPLACE INTO launch_settings (project_id, settings) VALUES (?, ?)').run(projectId, JSON.stringify(settings));
+  }
+
   getProject(id: string): ProjectRecord | null {
     const row = this.db.prepare('SELECT * FROM projects WHERE id = ?').get(id) as Record<string, unknown> | undefined;
     return row ? mapProject(row) : null;
@@ -614,8 +632,8 @@ export class HelmDB {
     const supMode: SupervisorMode = project.supervisorMode ?? 'exception_only';
     this.db
       .prepare(
-        `INSERT INTO projects (id, name, workspace_path, operation_mode, default_workflow_mode, head_agent_id, supervisor_agent_id, supervisor_mode, max_delegation_rounds, max_supervisor_rounds, budget_tokens, budget_usd, test_command, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+        `INSERT INTO projects (id, name, workspace_path, operation_mode, default_workflow_mode, head_agent_id, supervisor_agent_id, supervisor_mode, max_delegation_rounds, max_supervisor_rounds, budget_tokens, budget_usd, test_command, created_at, updated_at, relay_only)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
       )
       .run(
         id,
@@ -632,7 +650,8 @@ export class HelmDB {
         project.budgetUsd,
         project.testCommand,
         ts,
-        ts
+        ts,
+        project.relayOnly ? 1 : 0
       );
     return this.getProject(id)!;
   }
@@ -709,6 +728,13 @@ export class HelmDB {
   upsertAgent(agent: Omit<AgentConfig, 'id' | 'createdAt' | 'updatedAt'> & { id?: string }): AgentConfig {
     const id = agent.id ?? newId('agt');
     const existing = this.getAgent(id);
+    if (existing && existing.projectId !== agent.projectId) throw new Error('Agent belongs to another project.');
+    if (this.getProject(agent.projectId)?.relayOnly && agent.providerId !== 'relay') {
+      throw new Error('This project only accepts Local Relay agents.');
+    }
+    if (agent.providerId === 'relay' && !/^[a-z][a-z0-9_-]{0,47}$/.test(agent.model)) {
+      throw new Error('Use a lowercase channel name starting with a letter (1–48 letters, digits, hyphens or underscores).');
+    }
     const ts = nowIso();
     if (existing) {
       this.db
@@ -2672,6 +2698,7 @@ function mapProject(r: Record<string, unknown>): ProjectRecord {
     maxDelegationRounds: Number(r.max_delegation_rounds ?? 5),
     maxSupervisorRounds: Number(r.max_supervisor_rounds ?? 2),
     budgetTokens: Number(r.budget_tokens),
+    relayOnly: Boolean(r.relay_only),
     budgetUsd: Number(r.budget_usd),
     testCommand: String(r.test_command ?? ''),
     createdAt: String(r.created_at),

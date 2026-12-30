@@ -150,7 +150,7 @@ export class OrchestrationEngine {
       acceptanceCriteria: criteria,
       maxIterations: input.maxIterations ?? Math.max(8, selectedAgents.length * 4),
       maxCommRounds: input.maxCommRounds ?? policy.maxCommRounds,
-      timeoutMs: input.timeoutMs ?? 5 * 60 * 1000,
+      timeoutMs: input.timeoutMs ?? (project.relayOnly ? 45 : 5) * 60 * 1000,
       iterationCount: 0,
       commRoundCount: 0,
       baselineEstimatedTokens: 0,
@@ -545,7 +545,7 @@ export class OrchestrationEngine {
     if (!run || !task) return;
     const project = this.db.getProject(run.projectId);
     const agent = this.db.getAgent(task.agentId);
-    if (!project || !agent) {
+    if (!project || !agent || agent.projectId !== run.projectId || (project.relayOnly && agent.providerId !== 'relay')) {
       this.db.updateTask(taskId, { status: 'failed', error: 'Project or agent missing.', completedAt: new Date().toISOString() });
       return;
     }

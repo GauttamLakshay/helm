@@ -8,6 +8,12 @@ files:
   - python-sidecar/**/*
   - package.json
 extraResources:
+  - from: helm-panel
+    to: helm-panel
+  - from: scripts/relay-client.mjs
+    to: relay-client.mjs
+  - from: scripts/relay-worker.mjs
+    to: relay-worker.mjs
   - from: python-sidecar
     to: python-sidecar
 win:

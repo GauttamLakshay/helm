@@ -10,13 +10,14 @@ import { AdaptiveModelRouter } from './router';
 
 export function classifyTaskCategory(objective: string): TaskCategory {
   const lower = objective.toLowerCase();
-  if (/\b(architect|design system|refactor plan|rfc|blueprint|schema|system design|decompose)\b/.test(lower)) return 'architecture';
+  if (/\b(architect|architecture|design system|refactor plan|rfc|blueprint|schema|system design|decompose)\b/.test(lower)) return 'architecture';
   if (/\b(review|audit|inspect diff|security check|code review|vulnerability|hardening)\b/.test(lower)) return 'code_review';
   if (/\b(debug|root cause|crash|stack trace|exception|bug|broken|regression|failing)\b/.test(lower)) return 'debugging';
   if (/\b(test|unit test|integration test|spec|coverage|qa|assert|benchmark)\b/.test(lower)) return 'testing';
   if (/\b(ui|ux|css|layout|responsive|component|styling|theme|design|glass)\b/.test(lower)) return 'ui_design';
   if (/\b(research|investigate|compare|evaluate|explore|survey|docs lookup)\b/.test(lower)) return 'research';
   if (/\b(readme|document|docs|comment|guide|changelog)\b/.test(lower)) return 'documentation';
+  if (/\b(plan|planning)\b/.test(lower)) return 'architecture';
   return 'implementation';
 }
 

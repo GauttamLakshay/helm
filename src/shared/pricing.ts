@@ -74,7 +74,7 @@ export function estimateCostUsd(
     cacheWriteTokens?: number | null;
   }
 ): number | null {
-  if (providerId === 'local-openai' || providerId === 'antigravity') {
+  if (providerId === 'relay' || providerId === 'local-openai' || providerId === 'antigravity') {
     return null;
   }
   if (usage.inputTokens === null || usage.outputTokens === null) {
@@ -99,6 +99,6 @@ export function estimateCostUsd(
 }
 
 export function getRateForModel(providerId: ProviderId, model: string): ModelRateUsdPerMillion | null {
-  if (providerId === 'local-openai' || providerId === 'antigravity') return null;
+  if (providerId === 'relay' || providerId === 'local-openai' || providerId === 'antigravity') return null;
   return MODEL_RATES.find((entry) => entry.pattern.test(model))?.rate ?? null;
 }

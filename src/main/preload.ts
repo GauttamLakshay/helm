@@ -3,6 +3,18 @@ import type { HelmAPI } from '../shared/ipc';
 import type { TimelineEvent } from '../shared/types';
 
 const api: HelmAPI = {
+  launchAccess: (id, access) => ipcRenderer.invoke('helm:launchAccess', id, access),
+  addLauncher: (id, spec) => ipcRenderer.invoke('helm:addLauncher', id, spec),
+  removeLauncher: (id, profile) => ipcRenderer.invoke('helm:removeLauncher', id, profile),
+  agentActivity: id => ipcRenderer.invoke('helm:agentActivity', id),
+  pairPanel: (id, enabled) => ipcRenderer.invoke('helm:pairPanel', id, enabled),
+  relayState: (projectId) => ipcRenderer.invoke('helm:relayState', projectId),
+  replyRelay: (projectId, id, reply) => ipcRenderer.invoke('helm:replyRelay', projectId, id, reply),
+  onRelayChange: (listener) => {
+    const notify = () => listener();
+    ipcRenderer.on('helm:relayChanged', notify);
+    return () => { ipcRenderer.removeListener('helm:relayChanged', notify); };
+  },
   pickDirectory: () => ipcRenderer.invoke('helm:pickDirectory'),
   getAppInfo: () => ipcRenderer.invoke('helm:getAppInfo'),
 

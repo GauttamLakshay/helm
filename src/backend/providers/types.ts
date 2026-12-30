@@ -19,6 +19,7 @@ export interface ProviderApprovalRequest {
 }
 
 export interface ProviderRunRequest {
+  relayRoute?: import('../../shared/types').RelayRoute;
   runId: string;
   taskId: string;
   agent: AgentConfig;

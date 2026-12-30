@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto';
+import { findProgram, launchSpec } from '../backend/launch';
+import type { LaunchAccess } from '../shared/types';
 import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -88,6 +91,112 @@ function createMainWindow(): BrowserWindow {
 }
 
 function registerIpc(svc: HelmService, dataDir: string): void {
+  svc.relay.onChange = () => {
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('helm:relayChanged');
+  };
+  svc.relay.ggufScript = path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'python-sidecar', 'relay_gguf.py');
+  svc.relay.confirm = async (id, target, prompt) => {
+    const project = svc.db.getProject(id);
+    if (!mainWindow || mainWindow.isDestroyed() || !project) return false;
+    mainWindow.show();
+    const answer = await dialog.showMessageBox(mainWindow, {
+      type: 'question', title: 'Local Relay', message: 'Send a task to ' + target + '?',
+      detail: project.name + '\n' + project.workspacePath + '\n\nThe prompt may include source code. External tools use their own account and permissions.\n\n' + prompt.slice(0, 1600),
+      buttons: ['Deny', 'Allow once'], cancelId: 0, defaultId: 0,
+    });
+    return answer.response === 1;
+  };
+  ipcMain.handle('helm:agentActivity', (_, id: string) => {
+    const active = svc.providers.activity(id);
+    if (!svc.db.getProject(id)?.relayOnly) return active;
+    const idle = svc.db.launchSettings(id).profiles
+      .filter(p => !active.some(r => r.channel === p.channel && r.name === p.host))
+      .map(p => ({agentId: p.id, name: p.host, channel: p.channel, status: 'sleeping'}));
+    return [...active, ...idle];
+  });
+  ipcMain.handle('helm:pairPanel', (_, id: string, enabled: boolean) => {
+    if (!gateway) throw new Error('Desktop bridge unavailable.');
+    return gateway.pairPanel(id, enabled);
+  });
+  ipcMain.handle('helm:launchAccess', async (_, id: string, access: LaunchAccess) => {
+    const project = svc.db.getProject(id);
+    if (!project?.relayOnly || !mainWindow || !['ask', 'turbo', 'off'].includes(access)) throw new Error('Invalid access setting.');
+    if (access === 'turbo') {
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'warning', message: 'Enable Turbo for ' + project.name + '?',
+        detail: 'Paired callers and project agents can run configured relay tools without another prompt. Project context can leave this machine and use quota. This setting persists until changed.',
+        buttons: ['Cancel', 'Enable Turbo'], cancelId: 0, defaultId: 0,
+      });
+      if (!answer.response) return;
+    }
+    svc.db.saveLaunchSettings(id, {...svc.db.launchSettings(id), access});
+    if (access === 'off') {
+      gateway?.pairPanel(id, false);
+      svc.relay.cancelProject(id);
+    }
+    svc.relay.onChange();
+  });
+  ipcMain.handle('helm:removeLauncher', (_, id: string, profileId: string) => {
+    const settings = svc.db.launchSettings(id);
+    settings.profiles = settings.profiles.filter(p => p.id !== profileId);
+    svc.db.saveLaunchSettings(id, settings);
+    for (const job of svc.relay.list(id)) {
+      if (job.route?.workerId === profileId) svc.relay.reply(id, job.id, null);
+    }
+    svc.relay.onChange();
+  });
+  ipcMain.handle('helm:addLauncher', async (_, id: string, input: unknown) => {
+    const project = svc.db.getProject(id);
+    if (!project?.relayOnly || !mainWindow) throw new Error('Open a Local Relay project first.');
+    const spec = launchSpec.parse(input);
+    if (!svc.db.listAgents(id).some(a => a.enabled && a.providerId === 'relay' && a.model === spec.channel)) {
+      throw new Error('Select an enabled channel.');
+    }
+    const pick = async (title: string) => {
+      const result = await dialog.showOpenDialog(mainWindow!, { title, properties: ['openFile'] });
+      return result.filePaths[0];
+    };
+    const executable = findProgram(spec.host) ?? await pick('Choose trusted executable for ' + spec.host);
+    if (!executable) return;
+    if (process.platform === 'win32' && !executable.toLowerCase().endsWith('.exe')) throw new Error('Select a native .exe application.');
+    let ggufPath: string | undefined;
+    if (spec.host === 'gguf') {
+      ggufPath = await pick('Choose local GGUF model');
+      if (!ggufPath) return;
+      if (!ggufPath.toLowerCase().endsWith('.gguf')) throw new Error('Select a GGUF model.');
+      spec.models = [path.parse(ggufPath).name.replace(/[^A-Za-z0-9._+-]/g, '_')];
+    }
+    const answer = await dialog.showMessageBox(mainWindow, {
+      type: 'question', message: 'Allow on-demand startup in ' + project.name + '?',
+      detail: [executable, ggufPath, spec.channel + ' → ' + spec.host, spec.models.join(', '),
+        'This executable runs with your user permissions in the project folder. Only add trusted tools. Turbo allows automatic launches.'].filter(Boolean).join('\n'),
+      buttons: ['Cancel', 'Save launcher'], defaultId: 0, cancelId: 0,
+    });
+    if (!answer.response) return;
+    const settings = svc.db.launchSettings(id);
+    settings.profiles.push({...launchSpec.parse(spec), executable, ggufPath, id: randomUUID()});
+    svc.db.saveLaunchSettings(id, settings);
+    svc.relay.onChange();
+  });
+  ipcMain.handle('helm:relayState', (_, projectId: string) => {
+    if (!svc.db.getProject(projectId)) throw new Error('Unknown project.');
+    return {
+      settings: svc.db.launchSettings(projectId),
+      paired: gateway?.paired(projectId) ?? false,
+      extension: path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'helm-panel'),
+      folder: svc.relay.folder(projectId),
+      jobs: svc.relay.list(projectId),
+      workers: svc.relay.workers(projectId),
+      dataDir,
+      client: app.isPackaged ? path.join(process.resourcesPath, 'relay-client.mjs')
+        : path.join(app.getAppPath(), 'scripts', 'relay-client.mjs'),
+      gguf: path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'python-sidecar', 'relay_gguf.py'),
+      worker: app.isPackaged ? path.join(process.resourcesPath, 'relay-worker.mjs')
+        : path.join(app.getAppPath(), 'scripts', 'relay-worker.mjs'),
+    };
+  });
+  ipcMain.handle('helm:replyRelay', (_, projectId: string, id: string, reply: string | null) =>
+    svc.relay.reply(projectId, id, reply));
   ipcMain.handle('helm:pickDirectory', async () => {
     if (!mainWindow) return null;
     const res = await dialog.showOpenDialog(mainWindow, {
@@ -376,6 +485,7 @@ app.whenReady().then(async () => {
   // Close redundant handle & loopback gateway on shutdown.
   const origShutdown = service.shutdown.bind(service);
   service.shutdown = async () => {
+    service?.relay.shutdown();
     if (gateway) {
       await gateway.close();
       gateway = null;

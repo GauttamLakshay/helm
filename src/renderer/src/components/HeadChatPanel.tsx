@@ -315,7 +315,7 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
               {activeHead ? `Work directly with ${activeHead.name}` : 'Select a Head AI to start'}
             </h2>
             <p style={{ margin: '0 0 20px', maxWidth: 480, fontSize: 13, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-              One main conversation. Your Head AI decides when to solve tasks solo to save tokens and when to delegate scoped context packets to specialist agents. No extra paid orchestrator sits in between.
+              {activeHead?.providerId === 'relay' ? 'Send your message. Open Local Relay in the top bar to exchange prompts with any chat, or run a local worker for automatic replies.' : 'One main conversation. Your Head AI decides when to solve tasks solo to save tokens and when to delegate scoped context packets to specialist agents. No extra paid orchestrator sits in between.'}
             </p>
             <div className="head-starters">
               {[

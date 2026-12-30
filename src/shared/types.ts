@@ -1,4 +1,59 @@
+export type LaunchAccess = 'ask' | 'turbo' | 'off';
+export interface LaunchSpec {
+  host: string;
+  channel: string;
+  models: string[];
+  policy: RelayWorker['policy'];
+  specialty: RelayWorker['specialty'];
+}
+export interface LaunchProfile extends LaunchSpec {
+  id: string;
+  executable: string;
+  ggufPath?: string;
+}
+export interface LaunchSettings {
+  access: LaunchAccess;
+  profiles: LaunchProfile[];
+}
+export interface AgentActivity {
+  agentId: string;
+  name: string;
+  channel: string;
+  status: 'working' | 'asking' | 'waiting' | 'sleeping';
+}
+
+export interface RelayWorker {
+  onDemand?: boolean;
+  id: string;
+  channel: string;
+  host: string;
+  models: string[];
+  specialty: TaskCategory | 'general';
+  policy: 'prefer' | 'normal' | 'reserve';
+  selection: 'argument' | 'gguf' | 'agy';
+  busy: boolean;
+}
+
+export interface RelayRoute {
+  workerId: string;
+  host: string;
+  model: string;
+  channel: string;
+}
+
+export interface RelayJob {
+  taskId?: string;
+  asking?: boolean;
+  route?: RelayRoute;
+  id: string;
+  agent: string;
+  channel: string;
+  prompt: string;
+  expiresAt: number;
+}
+
 export type ProviderId =
+  | 'relay'
   | 'codex'
   | 'claude-agent'
   | 'claude-api'
@@ -118,6 +173,7 @@ export interface AgentConfig {
 }
 
 export interface ProjectRecord {
+  relayOnly?: boolean;
   id: string;
   name: string;
   workspacePath: string;

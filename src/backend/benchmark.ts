@@ -77,7 +77,7 @@ export class BenchmarkLab {
         enablePromptCaching: true,
         maxOutputTokens: 1200,
         relevantFiles: filesList,
-        signal: AbortSignal.timeout(60_000),
+        signal: AbortSignal.timeout(runAgent.providerId === 'relay' ? 900_000 : 60_000),
         credentials: params.simulated ? {} : creds,
         onDelta: () => {},
         onToolCall: () => {},

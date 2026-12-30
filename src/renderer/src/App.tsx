@@ -44,6 +44,8 @@ import { Sidebar } from './components/Sidebar';
 import { SupervisorPanel } from './components/SupervisorPanel';
 import { TimelinePanel } from './components/TimelinePanel';
 import { UsageDashboard } from './components/UsageDashboard';
+import { AgentsCorner } from './components/AgentsCorner';
+import { RelayPanel } from './components/RelayPanel';
 import { WorkflowGraph } from './components/WorkflowGraph';
 
 type TabId = 'head' | 'supervisor' | 'workflow' | 'timeline' | 'changes' | 'usage' | 'benchmarks' | 'memory' | 'providers';
@@ -104,8 +106,8 @@ export const App: React.FC = () => {
     setProjects(list);
     setCredStatuses(creds);
     setHosts(hostList);
-    // Honest local-only auth probes (zero quota/API calls) so agent status dots never lie.
-    void Promise.all(
+    // Only probe legacy providers on startup for an existing non-relay workspace.
+    if (list.length && !list[0].relayOnly) void Promise.all(
       (['codex', 'claude-agent', 'antigravity', 'mock'] as ProviderId[]).map((pid) =>
         api.testProviderConnection(pid).then((r) => [pid, r.status] as const).catch(() => [pid, 'unavailable'] as const)
       )
@@ -291,6 +293,9 @@ export const App: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          {projectState && (projectState.project.relayOnly || projectState.agents.some(a => a.providerId === 'relay')) && (
+            <RelayPanel key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
+          )}
           {pendingApprovals > 0 && (
             <span className="tag tag-warn">
               <span className="status-dot pulse" style={{ background: 'var(--status-warn)' }} />
@@ -393,6 +398,7 @@ export const App: React.FC = () => {
             {tab === 'providers' ? (
               <div className="stage-inner">
                 <ProvidersSettings
+                  relayOnly={projectState?.project.relayOnly}
                   encryptionBackend={appInfo?.encryptionBackend ?? 'unknown'}
                   statuses={credStatuses}
                   auditLogs={auditLogs}
@@ -432,7 +438,7 @@ export const App: React.FC = () => {
                   Orchestrate coding agents locally
                 </h1>
                 <p style={{ maxWidth: 440, margin: '0 0 22px', fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-                  Open a repository to coordinate Codex, Claude, Antigravity, Gemini, OpenAI, and local endpoints with structured handoffs, Git diffs, and strict token budgets.
+                  Open a repository to coordinate AI assistants with Local Relay. Use a local model, a command-line tool or any chat window. No provider API key required.
                 </p>
                 <div style={{ display: 'flex', gap: 10 }}>
                   <button className="btn btn-primary" style={{ height: 34, padding: '0 16px' }} onClick={() => setShowNewProject(true)}>
@@ -613,6 +619,7 @@ export const App: React.FC = () => {
 
         {hasRightRail && projectState && (
           <AgentConfigDrawer
+            relayOnly={projectState.project.relayOnly}
             projectId={projectState.project.id}
             agents={projectState.agents}
             providerStatuses={providerStatuses}
@@ -622,7 +629,10 @@ export const App: React.FC = () => {
               await getBridgeAPI().reorderAgents(projectState.project.id, orderedIds);
               await loadProjectState(projectState.project.id);
             }}
-          />
+          >
+            <AgentsCorner key={projectState.project.id} projectId={projectState.project.id} agents={projectState.agents}
+              tasks={projectState.tasks} native={nativeTasks}/>
+          </AgentConfigDrawer>
         )}
       </div>
 

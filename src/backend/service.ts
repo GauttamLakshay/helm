@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { LocalRelay } from './providers/relay';
 import path from 'node:path';
 import type {
   CreateProjectInput,
@@ -87,6 +88,7 @@ export class HelmService {
   public readonly verifier: EvidenceVerifier;
   public readonly budget: BudgetManager;
   public readonly benchmarkLab: BenchmarkLab;
+  public readonly relay: LocalRelay;
   public readonly providers: ProviderRegistry;
   public readonly orchestrator: OrchestrationEngine;
   public readonly head: HeadController;
@@ -111,7 +113,8 @@ export class HelmService {
     this.adaptive = new AdaptiveCollaborationEngine(this.router);
     this.verifier = new EvidenceVerifier(this.workspace, this.security);
     this.budget = new BudgetManager(this.db);
-    this.providers = new ProviderRegistry((providerId) => this.vault.getDecrypted(providerId));
+    this.relay = new LocalRelay(path.join(path.dirname(dbPath), 'relay'), this.security, this.db);
+    this.providers = new ProviderRegistry((providerId) => this.vault.getDecrypted(providerId), this.relay);
     this.benchmarkLab = new BenchmarkLab(
       this.compiler,
       this.adaptive,
@@ -174,6 +177,7 @@ export class HelmService {
     const project = this.db.insertProject({
       name: input.name.trim() || path.basename(cleanPath),
       workspacePath: cleanPath,
+      relayOnly: input.preset === 'relay',
       operationMode: input.operationMode ?? 'balanced',
       defaultWorkflowMode: input.defaultWorkflowMode ?? 'sequential',
       budgetTokens: input.budgetTokens ?? 250_000,
@@ -199,6 +203,20 @@ export class HelmService {
   private seedAgentPreset(projectId: string, preset: NonNullable<CreateProjectInput['preset']>): void {
     const defs: Array<Omit<SaveAgentInput, 'projectId'>> = (() => {
       switch (preset) {
+        case 'relay':
+          return (['architect', 'developer', 'reviewer'] as const).map((role, i) => ({
+            name: ['Lead', 'Builder', 'Reviewer'][i],
+            providerId: 'relay' as const,
+            model: ['lead', 'builder', 'reviewer'][i],
+            role,
+            instructions: ROLE_BY_ID[role].defaultInstructions,
+            reasoningLevel: ROLE_BY_ID[role].defaultReasoning,
+            tokenBudget: 60_000,
+            permissions: { ...ROLE_BY_ID[role].defaultPermissions, writeWorkspace: false,
+              runCommands: false, runTests: false, gitWrite: false, networkAccess: false },
+            tools: [],
+            enabled: true,
+          }));
         case 'codex-claude':
           return [
             {
@@ -397,6 +415,7 @@ export class HelmService {
   }
 
   deleteProject(projectId: string): void {
+    this.relay.cancelProject(projectId);
     this.db.deleteProject(projectId);
   }
 
@@ -861,7 +880,7 @@ export class HelmService {
   }
 
   async testProviderConnection(providerId: ProviderId): Promise<ProviderConnectionResult> {
-    const creds = this.vault.getDecrypted(providerId);
+    const creds = this.providers.getCredentials(providerId);
     if (creds.apiKey) this.security.registerSecret(creds.apiKey);
     const res = await this.providers.testConnection(providerId);
     this.db.insertAudit({
@@ -880,6 +899,7 @@ export class HelmService {
   }
 
   async shutdown(): Promise<void> {
+    this.relay.shutdown();
     this.activity.stopAll();
     await this.orchestrator.shutdown();
     this.db.close();

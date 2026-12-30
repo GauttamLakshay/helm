@@ -117,7 +117,7 @@ const TOOL_DEFINITIONS = [
         files: { type: 'array', items: { type: 'string' }, description: 'Relative workspace file paths.' },
         includeDiff: { type: 'boolean', description: 'Pass compact git diff instead of full files.' },
         mode: { type: 'string', enum: ['economy', 'balanced', 'maximum_quality'] },
-        model: { type: 'string', description: 'Optional model override.' },
+        model: { type: 'string', description: 'Exact model ID from helm_team. Local Relay rejects unavailable IDs.' },
         allowWrite: { type: 'boolean', description: 'Opt-in write permission for implementation tasks (default false).' },
         allowCommands: { type: 'boolean', description: 'Opt-in shell/test permission inside workspace/worktree (default false).' },
         allowedFiles: { type: 'array', items: { type: 'string' }, description: 'Optional relative file allowlist checked after writes.' },
@@ -143,6 +143,7 @@ const TOOL_DEFINITIONS = [
             type: 'object',
             properties: {
               target: { type: 'string' },
+              model: { type: 'string' },
               role: { type: 'string' },
               objective: { type: 'string' },
               files: { type: 'array', items: { type: 'string' } },
@@ -457,6 +458,7 @@ async function standaloneDelegate(
     return toolErr(`Hardening guard blocked destructive delegation: ${risk.reasons.join(', ')}.`);
   }
 
+  if (ensureProject(svc).relayOnly) return toolErr('Local Relay requires Helm Desktop. No provider fallback.');
   const rawTarget = String(args.target ?? 'auto').toLowerCase();
   const mode = (String(args.mode ?? 'balanced') as OperationMode);
   const role = (String(args.role ?? 'reviewer') as AgentRoleId);
@@ -817,7 +819,8 @@ async function main(): Promise<void> {
               }
             }
             if (!result) {
-              const probes = await Promise.all(PROVIDER_CATALOG.map((p) => svc.providers.testConnection(p.id)));
+              const catalog = ensureProject(svc).relayOnly ? PROVIDER_CATALOG.filter(p => p.id === 'relay') : PROVIDER_CATALOG;
+              const probes = await Promise.all(catalog.map((p) => svc.providers.testConnection(p.id)));
               result = toolOk(
                 JSON.stringify(
                   {

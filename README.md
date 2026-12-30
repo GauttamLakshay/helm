@@ -6,6 +6,81 @@ Rather than a multi-model chatbot, Helm executes structured multi-agent workflow
 
 ---
 
+## Run an installed assistant with its window closed
+
+Open a trusted project with **Local Relay · No API**. Open **Local Relay** in the top bar, expand **Add an on-demand assistant**, choose an enabled channel and select an installed CLI. Enter exact supported model IDs separated by commas. Choose **Save for on-demand launch** and check the executable path and model list before approving it. For a local GGUF model, choose the file instead.
+
+Helm needs to stay running. A separate terminal worker and open AI tabs are optional. When a task arrives, Helm runs the approved executable in the project directory, reads its response and lets the process exit. The first model is the default for direct channel requests. Routed requests can choose another saved ID. An alias does not grant access to a model or a subscription. Set up and sign in to the corresponding CLI before using it. Windows requires native executables for these launchers. An app with only a GUI needs a compatible integration or a manual handoff.
+
+| Project access | Effect on Local Relay |
+|---|---|
+| Ask every time | The desktop asks before starting a program or publishing a file request. This is the default. |
+| Turbo | Skip Helm's relay prompts for this project. A saved grant survives restarts. Only enable this for trusted projects, callers and programs. |
+| Off | Block relay calls, cancel outstanding requests and revoke the browser pairing. |
+
+Remove a saved launcher to stop using it. Permissions control relay dispatch. They do not bypass login, OS permissions, vendor confirmations, other Helm safety checks or quotas. External tools run with your user permissions. Codex receives a read-only sandbox flag, Claude receives a disabled tool list and Antigravity receives sandbox and plan flags. Custom executables must accept `--model ID`, read stdin and write stdout. Their own filesystem and network access depend on their configuration. The GGUF helper requires Python and llama-cpp-python. Local scheduling, process startup and robot animation consume no inference tokens. Cloud requests can consume subscription quota or incur charges.
+
+### Use Helm beside ChatGPT
+
+1. In Chrome or compatible Edge, open the extensions manager, enable developer mode and choose **Load unpacked**. Select the `helm-panel` directory shown under **Local Relay → Use alongside ChatGPT**.
+2. Open the Helm side panel from the browser toolbar. In Helm, copy the pairing code and paste it only into the extension. A code authorizes text tasks for one project. Replace or revoke it from Helm. Pair again after restarting Helm.
+3. Enter an assistant name and exact model ID or leave the fields blank for automatic selection. Type a prompt in the panel or right-click highlighted text on a page and choose **Use selection in Helm**. Review it and choose **Send to Helm**. Leave the panel open for the answer.
+4. Project excerpts and memory are excluded from the default panel prompt. Enable the checkbox to include them. The selected program still runs in the workspace. The panel has no access to the desktop vault. It does not monitor conversations or intercept the ChatGPT Send button.
+
+The panel communicates with Helm on localhost. Keep the session code private, especially in Turbo. The toolbar and context menu do not require ChatGPT credentials. Results appear in the side panel, independently of the conversation on the page.
+
+### Agents Corner
+
+Open the agents inspector on the right of a project. Locally animated robots show working, approval, waiting and sleeping states from Helm activity. Sleep indicates no active work recorded by Helm. It does not mean a computer or vendor app was put to sleep. The display respects the operating system's reduced-motion preference.
+
+## Start without a provider API
+
+**Local Relay** is the default desktop preset for new projects. It supports on-demand launchers and file exchange under Helm's app data directory. The relay needs no API key, MCP server, screen control or network service. Existing projects keep their provider settings. Selecting a relay agent in a mixed project does **not** restrict the rest of that project.
+
+1. Choose **Open workspace → Local Relay · No API** and select a trusted repository.
+2. Send a request in **Head AI**. Open **Local Relay** in the top bar to see waiting requests.
+3. For any chat window, copy the prompt, review what you are sharing, send it to that assistant, and paste its full response into **Return reply**. Include any fenced action blocks. A specialist request or a follow-up from the lead may appear next.
+4. For an alternative terminal worker, expand **Add an on-demand assistant → Advanced**, select a channel and worker, then copy the command into PowerShell or a POSIX terminal. Run it from a trusted directory. Complete any command prefix before running it. Keep the terminal open. Repeat for the other channels, or answer those manually.
+
+The default channels are `lead`, `builder` and `reviewer`. Agent settings let you change or share channels. Each request has a unique ID. A worker serves one channel serially. Independent channels can run in parallel. A waiting request does not prove that an external app is connected.
+
+### Choose a worker
+
+- **Offline GGUF** uses a local chat model with a compatible chat template. Install Node 22+, Python 3.10+ and `python -m pip install llama-cpp-python` in your chosen environment. Append your existing model's quoted path to the generated command, for example `'D:\Models\assistant.gguf'`. Helm downloads no weights. The helper loads the model for each request. Adjust `--context 8192 --max-output 1024` to fit the model and available RAM. This is the option for inference entirely on your computer.
+- **Custom program** accepts an executable followed by arguments. It reads one UTF-8 prompt from stdin until EOF, writes only its final response to stdout and exits successfully. Send diagnostics to stderr. Use a native executable or an interpreter and script path. Shell aliases and Windows batch shims are not supported. Test the transport without a model by appending `node -e "process.stdin.resume(); process.stdin.on('end', () => console.log('Relay works'))"` to the command prefix.
+- **Codex CLI and Claude Code** are optional command templates for compatible, installed executables. Verify their login, permissions and billing settings independently. These programs can send data to cloud providers and consume subscription quota or other paid usage. The worker passes a limited environment without provider key variables. It cannot control credentials stored by the external app. If the app has no compatible command or file interface, use the manual route.
+
+### Delegate from the assistant you already use
+
+You can start in an installed assistant and keep the final implementation there. For example, let Codex ask a planning specialist for a short design, then use Codex to implement the plan. Helm does the routing locally. The caller still uses quota to decide, send the task and read the result. Cloud workers use their own accounts. Helm cannot infer remaining quota or billing from an app's presence.
+
+1. Start Helm Desktop, open a **Local Relay** project and select **Local Relay → Add an on-demand assistant → Advanced**. Pick a channel such as `builder` and an installed worker. Assign a specialty and quota preference. Start the generated command in a trusted terminal. Keep it running. A worker listed as listening has started its relay process. That alone does not prove vendor login or quota availability.
+2. For **Antigravity**, the worker runs `agy models` at startup. Leave IDs blank to advertise the returned IDs or specify a subset. Helm passes the chosen ID to a separate headless invocation with `--model`. This neither reads nor changes a GUI dropdown. The installed CLI must support the commands and output format. Restart the worker to refresh the list.
+3. For **Codex CLI**, **Claude Code** or a **custom executable**, enter the exact supported model IDs. The worker substitutes the selected ID in the separate `{model}` argument, without shell evaluation. For a custom program supply its own model flag, for example `my-assistant --model '{model}'`. A blank list leaves these workers in channel-only mode, outside automatic model selection. A local GGUF worker is bound to its file, identified by the filename stem. Use unique names.
+4. Run separate workers if models have different strengths or quota policies. Use **Reserve** to exclude a worker unless the calling assistant explicitly names its host. **Prefer** boosts a worker's score. These are user settings. Stopping a worker removes it from routing. Stale registrations expire after 15 seconds.
+5. Under **Delegate from an existing assistant**, enter the caller's name matching the host name used by its workers. Merge the generated configuration into the caller's MCP settings, preserving existing entries. Codex uses TOML. For other hosts the desktop shows a JSON example, which may require adapting to the host. Reload the caller. Only the two relay tools are needed. Use this connection in place of the general Helm MCP integration for this project.
+6. Tell the caller once, for example, “Use Helm to delegate independent planning and research. Keep implementation here. Ask for short, actionable findings.” A host must allow tool use and may require approval. Helm cannot force an assistant to initiate delegation.
+
+The connector exposes `helm_team` for discovery and `helm_delegate` for one scoped task. For automatic selection, pass just an objective. To pin a target, supply a listed host and case-sensitive model ID. This example only works if the worker actually advertises `neon`.
+
+```json
+{"target":"antigravity","model":"neon","objective":"Plan the settings refactor in five bullets. Highlight migration risks."}
+```
+
+The router filters disabled channels, the caller, unavailable models and reserved hosts, then scores task specialty, role, preference, previous task outcomes and busy state. Ties between models in one worker use advertised order. Success history measures completed calls, not correctness. A named model never falls back to a different model. The result distinguishes the requested ID from the model reported by a supporting tool. If the program does not identify the model, `reportedModel` is null. A conflicting report is rejected. This check cannot recover quota already used by a program that ignored its flag.
+
+For terminal-capable assistants without MCP, use the generated `node ...relay-client.mjs ...` command, appending either `team` or `delegate 'Plan the refactor' antigravity neon`. The project-bound client uses Helm Desktop's authenticated localhost bridge, with no standalone provider fallback. Workers communicate through files. Trust only local programs you control. The relay does not identify the owner of a local process cryptographically.
+
+An assistant that only has a graphical model selector can still participate through manual handoff. It cannot appear as an automatically selectable model without a compatible command or adapter.
+
+### Boundaries and file format
+
+A relay-only project restricts Helm's agent roster to Local Relay. Missing or failing workers never trigger a paid provider retry. External programs run with the terminal user's permissions and working directory. Helm supplies project excerpts in the prompt, without granting the worker a sandbox or applying edits from text replies. Only use trusted workers and projects. A Head AI reply may ask Helm to delegate, save memory or run project checks.
+
+Requests contain plaintext project context, potentially including source code. Keep the folder private and out of synced directories. Local processes with access to the folder can read prompts or submit replies. Jobs expire after at most 15 minutes. Normal completion or cancellation removes the exchange files. A crash can leave files behind. Stop workers before clearing stale files. Helm retains its normal project history separately.
+
+For custom integrations, read `<id>.request.json` containing `id`, `channel`, `agent`, `prompt` and `expiresAt` (Unix milliseconds). Match the intended channel and ignore expired or removed jobs. Publish UTF-8 JSON such as `{"id":"<id>","text":"answer"}` by renaming a temporary file to `<id>.reply.json` in the same directory. Use `error` instead of `text` to signal failure. Replies are capped at 256 KiB of text. Routed jobs also carry a route with worker ID, host, model and channel. Replies must include the assigned workerId and model. See [the bundled worker](scripts/relay-worker.mjs) for locking and cancellation.
+
 ## Screenshots
 
 | Head AI Workspace | Supervisor AI & A/B/C Validation |

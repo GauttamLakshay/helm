@@ -781,7 +781,7 @@ export class SupervisorController {
     if (creds.apiKey) this.security.registerSecret(creds.apiKey);
     const adapter = this.providers.get(agent.providerId);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 120_000);
+    const timer = setTimeout(() => controller.abort(), agent.providerId === 'relay' ? 900_000 : 120_000);
     const sessKey = `${projectId}:${agent.id}`;
 
     try {
