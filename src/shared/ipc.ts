@@ -1,3 +1,4 @@
+import type { CanvasBoard, CanvasCard, CanvasTask, WebFormat } from './canvas';
 import type {
   AgentConfig,
   ApprovalRequest,
@@ -87,6 +88,10 @@ export interface SaveMemoryInput {
 }
 
 export interface HelmAPI {
+  loadCanvas(projectId: string): Promise<{board: CanvasBoard; hasObscura: boolean}>;
+  saveCanvas(projectId: string, board: CanvasBoard): Promise<void>;
+  capturePage(projectId: string, url: string, format: WebFormat): Promise<NonNullable<CanvasCard['result']>>;
+  runCanvasAgent(projectId: string, task: CanvasTask): Promise<NonNullable<CanvasCard['result']>>;
   launchAccess(projectId: string, access: import('./types').LaunchAccess): Promise<void>;
   addLauncher(projectId: string, spec: import('./types').LaunchSpec): Promise<void>;
   removeLauncher(projectId: string, id: string): Promise<void>;

@@ -14,7 +14,7 @@ export const launchSpec = z.object({
 
 // Resolve once at setup. Never search the project folder when a task arrives.
 export function findProgram(host: string): string | undefined {
-  const name = ({codex:'codex',claude:'claude',antigravity:'agy',gguf:process.platform === 'win32' ? 'python' : 'python3'} as Record<string,string>)[host];
+  const name = ({obscura:'obscura',codex:'codex',claude:'claude',antigravity:'agy',gguf:process.platform === 'win32' ? 'python' : 'python3'} as Record<string,string>)[host];
   if (typeof name !== 'string') return;
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(dir)) continue;

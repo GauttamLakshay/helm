@@ -1,3 +1,4 @@
+import { canvasTask, clipResult, type CanvasTask } from '../shared/canvas';
 import crypto from 'node:crypto';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
@@ -865,13 +866,24 @@ export class BridgeGateway {
     );
   }
 
+  async runCanvasAgent(projectId: string, input: CanvasTask) {
+    const { prompt, target, excerpt } = canvasTask.parse(input);
+    this.requireRelayProject(projectId);
+    const result = await this.executeDelegation({
+      caller: 'canvas', relayProject: projectId, promptOnly: true, target: target?.host, model: target?.model,
+      objective: excerpt ? prompt + '\n\n' + this.service.security.wrapUntrustedBlock('canvas', excerpt) : prompt,
+    }, target?.host);
+    const label = result.routing!.host + ' / ' + result.targetModel;
+    return clipResult(label, this.fullOutputs.get(result.taskId)?.text ?? result.handoff.results);
+  }
+
   private requireRelayProject(id: string) {
     const project = this.service.db.getProject(id);
     if (!project?.relayOnly) throw new Error('Open the configured Local Relay project. No provider fallback.');
     return project;
   }
 
-  private async executeDelegation(payload: DelegatePayload): Promise<CompactSubAgentResult> {
+  private async executeDelegation(payload: DelegatePayload, pinnedHost?: string): Promise<CompactSubAgentResult> {
     const depth = payload.depth ?? 0;
     if (depth >= this.maxDepth) {
       throw new Error(`Delegation depth limit (${this.maxDepth}) reached — prevents infinite cross-agent loops.`);
@@ -904,8 +916,10 @@ export class BridgeGateway {
     const collabMode: CollaborationMode = mode === 'economy' ? 'economy' : mode === 'maximum_quality' ? 'maximum_quality' : 'balanced';
     const projectAgents = this.service.db.listAgents(project.id);
     const category = classifyTaskCategory(objective);
-    const route = project.relayOnly ? selectWorker(this.service.db, this.service.relay.workers(project.id),
-      projectAgents, { ...payload, category }) : null;
+    const relayWorkers = project.relayOnly ? this.service.relay.workers(project.id) : [];
+    const candidates = pinnedHost ? relayWorkers.filter(w => w.host === pinnedHost) : relayWorkers;
+    if (pinnedHost && !candidates.length) throw new Error('Selected host is no longer available.');
+    const route = project.relayOnly ? selectWorker(this.service.db, candidates, projectAgents, { ...payload, category }) : null;
     if (route && (payload.allowWrite || payload.allowCommands)) {
       throw new Error('Relay workers accept text tasks only. Keep file changes with the calling agent.');
     }

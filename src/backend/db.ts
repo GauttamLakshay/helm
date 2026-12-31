@@ -1,3 +1,4 @@
+import { canvasBoard, type CanvasBoard } from '../shared/canvas';
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -96,6 +97,11 @@ export class HelmDB {
         test_command TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL,
         updated_at TEXT NOT NULL
+      );
+
+      CREATE TABLE IF NOT EXISTS project_canvases (
+        project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        board TEXT NOT NULL
       );
 
       CREATE TABLE IF NOT EXISTS launch_settings (
@@ -598,6 +604,18 @@ export class HelmDB {
   listProjects(): ProjectRecord[] {
     const rows = this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all() as Array<Record<string, unknown>>;
     return rows.map(mapProject);
+  }
+
+  loadCanvas(projectId: string): CanvasBoard {
+    if (!this.getProject(projectId)) throw new Error('Unknown project.');
+    const row = this.db.prepare('SELECT board FROM project_canvases WHERE project_id = ?').get(projectId) as {board:string} | undefined;
+    return row ? canvasBoard.parse(JSON.parse(row.board)) : {x: 0, y: 0, zoom: 1, cards: []};
+  }
+
+  saveCanvas(projectId: string, board: CanvasBoard) {
+    if (!this.getProject(projectId)) throw new Error('Unknown project.');
+    this.db.prepare('INSERT OR REPLACE INTO project_canvases (project_id, board) VALUES (?, ?)')
+      .run(projectId, JSON.stringify(canvasBoard.parse(board)));
   }
 
   launchSettings(projectId: string): import('../shared/types').LaunchSettings {

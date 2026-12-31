@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
   Activity,
+  LayoutDashboard,
   Brain,
   Cpu,
   Eye,
@@ -46,9 +47,10 @@ import { TimelinePanel } from './components/TimelinePanel';
 import { UsageDashboard } from './components/UsageDashboard';
 import { AgentsCorner } from './components/AgentsCorner';
 import { RelayPanel } from './components/RelayPanel';
+import { ProjectCanvas } from './components/ProjectCanvas';
 import { WorkflowGraph } from './components/WorkflowGraph';
 
-type TabId = 'head' | 'supervisor' | 'workflow' | 'timeline' | 'changes' | 'usage' | 'benchmarks' | 'memory' | 'providers';
+type TabId = 'canvas' | 'head' | 'supervisor' | 'workflow' | 'timeline' | 'changes' | 'usage' | 'benchmarks' | 'memory' | 'providers';
 
 export const App: React.FC = () => {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -348,6 +350,9 @@ export const App: React.FC = () => {
               <button data-tab="head" className={`tab-btn ${tab === 'head' ? 'active' : ''}`} onClick={() => setTab('head')}>
                 <Cpu size={13} strokeWidth={1.75} /> Head AI
               </button>
+              <button data-tab="canvas" className={`tab-btn ${tab === 'canvas' ? 'active' : ''}`} onClick={() => setTab('canvas')}>
+                <LayoutDashboard size={13} strokeWidth={1.75} /> Canvas
+              </button>
               <button data-tab="supervisor" className={`tab-btn ${tab === 'supervisor' ? 'active' : ''}`} onClick={() => setTab('supervisor')}>
                 <Eye size={13} strokeWidth={1.75} /> Supervisor
                 {supervisorState && supervisorState.pendingExceptionCount > 0 && (
@@ -388,7 +393,7 @@ export const App: React.FC = () => {
             )}
           </nav>
 
-          <div className="stage-body">
+          <div className={tab === 'canvas' && projectState ? 'stage-body canvas-stage' : 'stage-body'}>
             {bootError && (
               <div className="surface" style={{ maxWidth: 640, margin: '0 auto 16px', borderColor: 'rgba(239,107,115,0.4)', color: '#f49ca1' }}>
                 {bootError}
@@ -449,6 +454,8 @@ export const App: React.FC = () => {
                   </button>
                 </div>
               </div>
+            ) : tab === 'canvas' ? (
+              <ProjectCanvas key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
             ) : (
               <div className="stage-inner">
                 {tab === 'head' ? (

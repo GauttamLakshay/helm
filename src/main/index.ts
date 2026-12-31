@@ -1,3 +1,5 @@
+import { capturePage } from '../backend/obscura';
+import type { CanvasBoard, CanvasTask, WebFormat } from '../shared/canvas';
 import { randomUUID } from 'node:crypto';
 import { findProgram, launchSpec } from '../backend/launch';
 import type { LaunchAccess } from '../shared/types';
@@ -106,6 +108,22 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     });
     return answer.response === 1;
   };
+  ipcMain.handle('helm:loadCanvas', (_, id: string) => ({
+    board: svc.db.loadCanvas(id), hasObscura: Boolean(findProgram('obscura')),
+  }));
+  ipcMain.handle('helm:saveCanvas', (_, id: string, board: CanvasBoard) => svc.db.saveCanvas(id, board));
+  ipcMain.handle('helm:runCanvasAgent', (_, id: string, task: CanvasTask) => {
+    if (!gateway) throw new Error('Desktop bridge unavailable.');
+    return gateway.runCanvasAgent(id, task);
+  });
+  let captures = 0;
+  ipcMain.handle('helm:capturePage', async (_, id: string, url: string, format: WebFormat) => {
+    if (!svc.db.getProject(id)) throw new Error('Unknown project.');
+    if (captures >= 3) throw new Error('Three pages are already loading. Try again shortly.');
+    captures++;
+    try { return await capturePage(url, format, svc.security); }
+    finally { captures--; }
+  });
   ipcMain.handle('helm:agentActivity', (_, id: string) => {
     const active = svc.providers.activity(id);
     if (!svc.db.getProject(id)?.relayOnly) return active;

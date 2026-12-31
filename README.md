@@ -6,6 +6,22 @@ Rather than a multi-model chatbot, Helm executes structured multi-agent workflow
 
 ---
 
+## Work side by side on the project canvas
+
+Open **Canvas** beside **Head AI**. Each project has its own board. Drag a card by its grip, drag the background to pan, scroll the background to zoom, or choose **Fit cards**. Expand a card to read a long result. Press Escape to return.
+
+1. Add a **Note** with a short brief, or use **Web** to capture a public page.
+2. In a Local Relay project, choose **Link agent** to create a connected card. Select a configured host and model or let Auto choose an eligible worker. Use **Preview** to check the first 2,400 characters of the source note or its latest successful result. To use a passage further down, select text in a result and choose **Clip note**, then link that note.
+3. Write a prompt and click **Run**. Start other cards while you wait. Each run takes a snapshot of the linked excerpt and prompt. Helm omits workspace context and conversation history. Links never start a run by themselves. You can cancel active requests in **Local Relay**.
+
+Cards run one text request at a time through the project's existing relay settings, budgets and approval rules. A CLI can still use its own permissions and account quota. Notes, arranging cards and web captures make no model calls. Mixed projects support notes and web captures. Helm stores up to 40 cards per project in its local SQLite database, including URLs, prompts and the latest successful result per card (up to 32,000 characters). Keep secrets out of cards. Removing a card removes its links. Project deletion removes the board.
+
+### Optional web capture with Obscura
+
+Install the official [Obscura release](https://github.com/h4ckf0r0day/obscura/releases) separately. On Windows x64 extract the Windows archive, keep the DLLs and executables together, add that directory to PATH and restart Helm. Check that `obscura fetch --help` includes `--obey-robots` and `--dump`. Helm uses the local CLI without a browser account, cloud service or API key.
+
+Choose **Web**, enter a public HTTP(S) address on a standard port, select Text, Markdown or Links and click **Capture**. This contacts the site using a fresh temporary directory and Obscura's default private-network protection. Site rules, proxy requirements and page compatibility can prevent capture. Helm displays the output as inert text. Review it before passing excerpts to an agent.
+
 ## Run an installed assistant with its window closed
 
 Open a trusted project with **Local Relay · No API**. Open **Local Relay** in the top bar, expand **Add an on-demand assistant**, choose an enabled channel and select an installed CLI. Enter exact supported model IDs separated by commas. Choose **Save for on-demand launch** and check the executable path and model list before approving it. For a local GGUF model, choose the file instead.

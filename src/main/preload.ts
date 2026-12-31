@@ -3,6 +3,10 @@ import type { HelmAPI } from '../shared/ipc';
 import type { TimelineEvent } from '../shared/types';
 
 const api: HelmAPI = {
+  loadCanvas: id => ipcRenderer.invoke('helm:loadCanvas', id),
+  saveCanvas: (id, board) => ipcRenderer.invoke('helm:saveCanvas', id, board),
+  capturePage: (id, url, format) => ipcRenderer.invoke('helm:capturePage', id, url, format),
+  runCanvasAgent: (id, task) => ipcRenderer.invoke('helm:runCanvasAgent', id, task),
   launchAccess: (id, access) => ipcRenderer.invoke('helm:launchAccess', id, access),
   addLauncher: (id, spec) => ipcRenderer.invoke('helm:addLauncher', id, spec),
   removeLauncher: (id, profile) => ipcRenderer.invoke('helm:removeLauncher', id, profile),

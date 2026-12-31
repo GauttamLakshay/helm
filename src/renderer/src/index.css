@@ -327,6 +327,7 @@ textarea {
 }
 
 .tab-strip {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -338,6 +339,9 @@ textarea {
 }
 
 .tab-group {
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
   display: flex;
   align-items: center;
   gap: 4px;
@@ -345,6 +349,7 @@ textarea {
 }
 
 .tab-btn {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -359,6 +364,12 @@ textarea {
   cursor: pointer;
   white-space: nowrap;
   transition: color 0.1s ease;
+}
+@container (max-width: 950px) {
+  .tab-btn { padding: 0 7px; font-size: 12px; gap: 4px; }
+}
+@container (max-width: 820px) {
+  .tab-btn svg { display: none; }
 }
 .tab-btn:hover {
   color: var(--ink-primary);
