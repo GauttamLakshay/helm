@@ -1,3 +1,4 @@
+import { registerEvolve } from './evolve';
 import type { Appearance, BuildTarget } from '../shared/build';
 import { styleApp } from '../backend/build-design';
 import { selectWorker } from '../backend/relay-routing';
@@ -105,6 +106,7 @@ function createMainWindow(): BrowserWindow {
 }
 
 function registerIpc(svc: HelmService, dataDir: string): void {
+  registerEvolve(svc.db.evolve, () => mainWindow);
   svc.relay.onChange = () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('helm:relayChanged');
   };
@@ -361,7 +363,20 @@ function registerIpc(svc: HelmService, dataDir: string): void {
   ipcMain.handle('helm:listProjects', () => svc.listProjects());
   ipcMain.handle('helm:createProject', (_e, input: CreateProjectInput) => svc.createProject(input));
   ipcMain.handle('helm:updateProject', (_e, projectId: string, patch) => svc.updateProject(projectId, patch));
-  ipcMain.handle('helm:deleteProject', (_e, projectId: string) => { builder.cancel(projectId); stopSite(projectId); return svc.deleteProject(projectId); });
+  ipcMain.handle('helm:deleteProject', async (_e, projectId: string) => {
+    if (svc.db.evolve.size(projectId).total) {
+      if (!mainWindow) return;
+      const answer = await dialog.showMessageBox(mainWindow, {
+        type: 'warning', message: 'Remove '+svc.db.evolve.projectName(projectId)+' from Helm?',
+        detail: 'This deletes its local Evolve library and stops daily backups. Saved backup files stay in place. To back up first, cancel and open More → Evolve.',
+        buttons: ['Cancel','Remove project'], cancelId: 0, defaultId: 0,
+      });
+      if (answer.response !== 1) return;
+    }
+    builder.cancel(projectId);
+    stopSite(projectId);
+    return svc.deleteProject(projectId);
+  });
   ipcMain.handle('helm:getProjectState', (_e, projectId: string) => svc.getProjectState(projectId));
 
   ipcMain.handle('helm:saveAgent', (_e, input: SaveAgentInput) => svc.saveAgent(input));

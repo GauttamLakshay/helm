@@ -1,3 +1,4 @@
+import { EvolvePanel } from './components/EvolvePanel';
 import { BuildPanel } from './components/BuildPanel';
 import { Toolbox } from './components/Toolbox';
 import React, { useCallback, useEffect, useState } from 'react';
@@ -417,7 +418,9 @@ export const App: React.FC = () => {
               <ProjectCanvas key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
             ) : (
               <div className="stage-inner">
-                {tab === 'toolbox' ? (
+                {tab === 'evolve' ? (
+                  <EvolvePanel key={projectState.project.id} id={projectState.project.id} memory={projectState.memory}/>
+                ) : tab === 'toolbox' ? (
                   <Toolbox key={projectState.project.id} id={projectState.project.id}/>
                 ) : tab === 'supervisor' ? (
                   <SupervisorPanel

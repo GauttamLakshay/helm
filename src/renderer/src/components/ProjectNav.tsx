@@ -1,6 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
-  Activity, Blocks, Brain, ChevronDown, Eye, FlaskConical, GitCompareArrows,
+  Activity, BookOpen, Blocks, Brain, ChevronDown, Eye, FlaskConical, GitCompareArrows,
   LayoutDashboard, MessageCircle, Radio, Workflow, Wrench,
 } from 'lucide-react';
 
@@ -16,6 +16,7 @@ const more = [
   ['changes','Changes',GitCompareArrows,'Review edits and run tests'],
   ['timeline','Activity',Radio,'See what happened'],
   ['usage','Usage',Activity,'Review tokens and budgets'],
+  ['evolve','Evolve',BookOpen,'Keep knowledge and encrypted backups'],
   ['memory','Memory',Brain,'Manage saved project notes'],
   ['supervisor','Supervisor',Eye,'Review work that needs attention'],
   ['benchmarks','Benchmarks',FlaskConical,'Compare AI performance'],

@@ -1,3 +1,4 @@
+import { EvolveStore } from './evolve';
 import { canvasBoard, type CanvasBoard } from '../shared/canvas';
 import { DatabaseSync } from 'node:sqlite';
 import crypto from 'node:crypto';
@@ -63,6 +64,7 @@ export function newId(prefix: string): string {
 export class HelmDB {
   private readonly db: DatabaseSync;
   public readonly dbPath: string;
+  readonly evolve: EvolveStore;
 
   constructor(dbPath: string) {
     this.dbPath = dbPath;
@@ -73,6 +75,7 @@ export class HelmDB {
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.migrate();
+    this.evolve = new EvolveStore(this.db);
   }
 
   close(): void {

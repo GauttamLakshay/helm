@@ -1,3 +1,4 @@
+import type { EvolveAPI } from './evolve';
 import type { BuildRequest, AppBuild, BuildState, Appearance } from './build';
 import type { CodeMap, LocalUsage, UsageHost, LogPreview } from './toolbox';
 import type { CanvasBoard, CanvasCard, CanvasTask, WebFormat } from './canvas';
@@ -89,7 +90,7 @@ export interface SaveMemoryInput {
   pinned?: boolean;
 }
 
-export interface HelmAPI {
+export interface HelmAPI extends EvolveAPI {
   codeMap(projectId: string): Promise<CodeMap>;
   localUsage(host: UsageHost): Promise<LocalUsage>;
   summarizeLog(input: string): Promise<LogPreview>;

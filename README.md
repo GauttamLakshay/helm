@@ -7,9 +7,22 @@ Helm is a desktop app for working with AI assistants on local projects.
 3. In **Chat**, describe your idea or pick a suggestion. You can edit it before pressing **Send**. Choose **Connect AI** for automatic replies, or use **Add reply** when a prompt is ready to copy into another chat.
 4. Open **Canvas** for notes and linked agents, or **Tools** to find code, check usage or shorten a log.
 
-Click the project name to switch projects. **Team** opens Agents Corner and assistant settings. **Options** in Chat contains collaboration and verification settings. Open **More** for workflows, changes, activity, project usage, memory, supervision and benchmarks.
+Click the project name to switch projects. **Team** opens Agents Corner and assistant settings. **Options** in Chat contains collaboration and verification settings. Open **More** for workflows, changes, activity, project usage, Evolve, memory, supervision and benchmarks.
 
 ---
+
+## Evolve · local knowledge and recovery
+
+Open **More → Evolve** in a project. Choose **New entry** to save a note, source, skill or experiment. You can start from a copy of a project memory. Search by words or type, then open an entry to change or delete it. Helm stores text locally in project-specific SQLite tables in `helm.db`. No AI runs, no URLs are fetched and entries are never automatically included in prompts. Keep secrets out of entries. Removing a project also removes its library and schedule.
+
+**Backups** covers this project's Evolve entries and project name only. Back up your workspace, app records and other Helm data separately.
+
+1. **Back up now** creates a new compressed, encrypted `.helmevolve` file in a folder you choose. Use an external disk or a synced folder such as Google Drive for desktop. Keep the live database outside sync. Store your passphrase separately. Helm cannot recover a forgotten passphrase.
+2. **Daily backup** saves immediately and checks for changes at startup and every 15 minutes while Helm runs. It writes another file after at least 24 hours if entries changed. This requires OS secure storage for a protected copy of the passphrase. Turn it off to remove the saved secret. Keep the external drive mounted or reconnect it for a retry. Review old files periodically. Helm does not automatically prune them.
+3. **Verify file** checks the passphrase, authentication tag and backup format without importing. Test recovery periodically on a separate device or empty project.
+4. **Restore** previews the source project and entry count before a merge. Exact duplicates are skipped. Differing versions remain separate, including entries deleted since the backup.
+
+Phase 1 supports text and references. The per-project limit of roughly 64 MiB measures serialized entry data with space reserved for backup metadata. SQLite indexes and temporary files use additional disk space. The local database relies on your OS account and disk protection. Backup files use scrypt and AES-256-GCM, with a fresh salt and nonce each time. Helm reads back and authenticates each staged file before publishing it. Cloud providers handle their own sync status.
 
 ## Build an app from one prompt
 

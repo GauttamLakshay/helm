@@ -3,6 +3,10 @@ import type { HelmAPI } from '../shared/ipc';
 import type { TimelineEvent } from '../shared/types';
 
 const api: HelmAPI = {
+  library: (id,query,offset) => ipcRenderer.invoke('helm:library',id,query,offset),
+  saveKnowledge: (id,entry,key) => ipcRenderer.invoke('helm:saveKnowledge',id,entry,key),
+  removeKnowledge: (id,key) => ipcRenderer.invoke('helm:removeKnowledge',id,key),
+  knowledgeBackup: (id,action,password) => ipcRenderer.invoke('helm:knowledgeBackup',id,action,password),
   codeMap: id => ipcRenderer.invoke('helm:codeMap', id),
   localUsage: host => ipcRenderer.invoke('helm:localUsage', host),
   summarizeLog: input => ipcRenderer.invoke('helm:summarizeLog', input),
