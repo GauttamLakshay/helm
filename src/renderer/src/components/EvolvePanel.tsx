@@ -1,3 +1,4 @@
+import { SkillShelf } from './Skills';
 import { ProjectHandoff } from './ProjectHandoff';
 import { ProjectReviewPanel } from './ProjectReview';
 import { useEffect, useState } from 'react';
@@ -24,6 +25,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
   const [refresh,reload] = useState(0);
   const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'>(review?'review':'list');
   const [initial,setInitial]=useState(review);
+  const [skills,setSkills] = useState(false);
   const [editing,edit] = useState<string>();
   const [note,setNote] = useState(blank);
   const [confirmDelete,setConfirmDelete] = useState(false);
@@ -75,11 +77,12 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
   return <section className="evolve">
     <div className="ev-head">
       <div>
-        {view !== 'list' && <button disabled={busy} className="ev-back" onClick={back}><ArrowLeft size={14}/> Evolve</button>}
-        <h1>{view==='list'?'Evolve':view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
-        {view==='list' && <p>Keep the ideas, sources and techniques that worked in this project.</p>}
+        {view==='list' && skills && <button className="ev-back" onClick={()=>setSkills(false)}><ArrowLeft size={14}/> Evolve</button>}
+        {view !== 'list' && <button disabled={busy} className="ev-back" onClick={back}><ArrowLeft size={14}/> {skills?'Project skills':'Evolve'}</button>}
+        <h1>{view==='list'?(skills?'Project skills':'Evolve'):view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
+        {view==='list' && !skills && <p>Keep the ideas, sources and techniques that worked in this project.</p>}
       </div>
-      {view==='list' && <div className="ev-buttons">
+      {view==='list' && !skills && <div className="ev-buttons">
         <button className="btn" onClick={()=>{clear();setInitial(undefined);show('review');}}><ClipboardCheck size={15}/> Review work</button>
         <button className="btn" onClick={()=>{clear();show('handoff');}}><Copy size={15}/> Hand off</button>
         <button className="btn" onClick={()=>{clear();setMode('save');show('backup');}}><Archive size={15}/> Backups</button>
@@ -91,9 +94,13 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
     {page?.backupError && <div className="ev-status" role="alert">{page.backupError}</div>}
     {view==='handoff' && <ProjectHandoff id={id}/>}
     {view==='review' && <ProjectReviewPanel id={id} initial={initial} preview={openEditor}/>}
-    {view==='list' && <>
+    {view==='list' && skills && <SkillShelf id={id} edit={openEditor}/>}
+    {view==='list' && !skills && <>
+      <div className="sk-nav">
       <label className="ev-search"><Search size={17}/><input type="search" maxLength={256} aria-label="Search knowledge"
         placeholder="Search this library" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0);}}/></label>
+        <button className="btn" onClick={()=>{clear();setSkills(true);}}><Layers size={15}/> Skills</button>
+      </div>
       {!page ? !error && <p>Opening library…</p> : <>
         <div className="ev-meta"><span><HardDrive size={14}/>{page.total} {page.total===1?'entry':'entries'} · {bytes(page.bytes)} of 64 MiB</span>
           <span>{page.dailyFolder && 'Daily backups on · '}{page.dirty ? 'Changes to back up' : page.lastBackup ? 'Last backup '+last : 'On this device'}</span>
@@ -117,17 +124,19 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
           {offset+1}–{offset+page.entries.length} of {page.matches}
           <button className="btn" disabled={offset+20>=page.matches} onClick={()=>setOffset(offset+20)}>Next <ArrowRight size={14}/></button>
         </div>}
-        <p className="ev-help"><LockKeyhole size={13}/> Private to this project. Entries stay out of AI prompts.</p>
+        <p className="ev-help"><LockKeyhole size={13}/> Private by default. You choose which skills to share.</p>
       </>}
     </>}
     {view==='editor' && <form className="ev-form" onSubmit={e=>{
       e.preventDefault();
       void run(async()=>{
         await api.saveKnowledge(id,note,editing);
+        if(note.kind!=='Skill')setSkills(false);
         setQuery(''); setOffset(0); back(); notify('Entry saved on this device.');
       });
     }}>
-      {!editing && !note.source.startsWith('Evolve review · ') && !!memory.length && <label>Start from project memory
+      {note.kind==='Skill'&&<p>Review this text before saving. Helm never runs scripts or installs dependencies from a skill. {editing?'Editing clears ratings and ends sharing.':'Include task keywords in the title and opening lines.'}</p>}
+      {!editing && note.kind!=='Skill' && !note.source.startsWith('Evolve review · ') && !!memory.length && <label>Start from project memory
         <select className="select" value="" onChange={e=>{
           const item=memory.find(m=>m.id===e.target.value);
           if (item) setNote({...blank,title:item.title,body:item.content,source:'Project memory · '+item.category});
@@ -147,6 +156,8 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
       <div className="ev-buttons">
         <button className="btn btn-primary" disabled={busy || !note.title.trim() || !note.body.trim()}>Save entry</button>
         <button className="btn btn-ghost" type="button" disabled={busy} onClick={back}>Cancel</button>
+        {editing && note.kind==='Note' && <button className="btn" type="button" disabled={busy}
+          onClick={()=>openEditor({...note,kind:'Skill'})}>Copy as skill</button>}
         {editing && <button disabled={busy} type="button" className="btn ev-delete" onClick={()=>{
           if (!confirmDelete) {setConfirmDelete(true);return;}
           void run(async()=>{ await api.removeKnowledge(id,editing); back(); notify('Entry deleted. Existing backups are unchanged.'); });

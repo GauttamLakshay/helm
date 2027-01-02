@@ -31,6 +31,17 @@ Open **More → Evolve** in a project. Choose **New entry** to save a note, sour
 
 Phase 1 supports text and references. The per-project limit of roughly 64 MiB measures serialized entry data with space reserved for backup metadata. SQLite indexes and temporary files use additional disk space. The local database relies on your OS account and disk protection. Backup files use scrypt and AES-256-GCM, with a fresh salt and nonce each time. Helm reads back and authenticates each staged file before publishing it. Cloud providers handle their own sync status.
 
+## Project skills
+
+Open **More → Evolve → Skills**. Try the CSV export starter, edit it and save it. Type “Build an expense tracker with CSV export” in **Build**. Open the matching skills below the prompt to see what matched and how often each skill helped.
+
+- **Bring your own.** Import a local UTF-8 Markdown file such as a GitHub repository’s `SKILL.md` (up to 64,000 characters). Review the full text, keep the source and license details, then save it. Helm never runs or downloads companion scripts. To turn a lesson into a separate skill, open its saved note and choose **Copy as skill**.
+- **Use a suggestion.** Build and Hand off show up to three local matches. Selecting an assistant in Build enables **Add to prompt**. Review the editable prompt before sending. Offline templates ignore external instructions. Hand off includes only items you select, with a separate preview before copying.
+- **Rate the result.** In **Review work → Rate skills used**, choose Helped or Missed. You can change or undo your rating. Helm counts one outcome per skill per saved version or finished workflow. Ratings break ties between equally relevant matches. Changing skill content resets the ratings. Evolve backups include saved skills. Ratings and sharing permissions stay on this device.
+- **Let a connected assistant look up a skill.** Choose **Share with AI**, check the title and excerpt for sensitive information and confirm **Share for 1 hour**. Any connected assistant with project access can request matches while Helm is open. The desktop lookup makes no model call. An assistant processing returned text may use quota. **Stop sharing** or **Stop sharing all** blocks future reads. Previously received text can remain with the recipient.
+
+Both MCP connectors expose `helm_skills`. With the CSV skill shared, try asking the connected assistant to call `helm_skills` with `{"query":"CSV export"}`. The Local Relay terminal command also accepts `skills "CSV export"`. A lookup returns up to three titles and 420-character excerpts. Empty results leave the assistant free to use other sources. The lookup cannot edit entries, record ratings or enable sharing.
+
 ## Build an app from one prompt
 
 Choose **Build**, describe the app and click **Build app**. In Ask mode, confirm the new folder. You can use an empty project and leave AI disconnected for these examples.
@@ -160,7 +171,7 @@ You can start in an installed assistant and keep the final implementation there.
 5. Under **Delegate from an existing assistant**, enter the caller's name matching the host name used by its workers. Merge the generated configuration into the caller's MCP settings, preserving existing entries. Codex uses TOML. For other hosts the desktop shows a JSON example, which may require adapting to the host. Reload the caller. Only the two relay tools are needed. Use this connection in place of the general Helm MCP integration for this project.
 6. Tell the caller once, for example, “Use Helm to delegate independent planning and research. Keep implementation here. Ask for short, actionable findings.” A host must allow tool use and may require approval. Helm cannot force an assistant to initiate delegation.
 
-The connector exposes `helm_team` for discovery and `helm_delegate` for one scoped task. For automatic selection, pass just an objective. To pin a target, supply a listed host and case-sensitive model ID. This example only works if the worker actually advertises `neon`.
+The connector exposes `helm_team` for discovery, `helm_skills` for approved references and `helm_delegate` for one scoped task. For automatic selection, pass just an objective. To pin a target, supply a listed host and case-sensitive model ID. This example only works if the worker actually advertises `neon`.
 
 ```json
 {"target":"antigravity","model":"neon","objective":"Plan the settings refactor in five bullets. Highlight migration risks."}

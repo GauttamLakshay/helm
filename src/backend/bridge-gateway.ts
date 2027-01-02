@@ -215,6 +215,26 @@ export class BridgeGateway {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
 
     try {
+      if (url.pathname === '/v1/skills' && req.method === 'POST') {
+        const body=await this.readJsonBody(req);
+        const {workspacePath,relayProject,caller,query}=body;
+        if(typeof caller!=='string'||!caller.trim()||caller.length>128||
+            typeof query!=='string'||!query.trim()||query.length>512)
+          return this.sendJson(res,400,{error:'Provide a caller and up to 512 characters of keywords.'});
+        // Never fall back to the first project for knowledge requests.
+        const projects=typeof workspacePath==='string'&&path.isAbsolute(workspacePath)&&relayProject===undefined
+          ? this.service.listProjects().filter(p=>path.resolve(p.workspacePath)===path.resolve(workspacePath))
+          : typeof relayProject==='string'&&workspacePath===undefined
+            ? this.service.listProjects().filter(p=>p.relayOnly&&p.id===relayProject) : [];
+        if(projects.length!==1)return this.sendJson(res,404,{error:'Choose one matching Helm project.'});
+        const id=projects[0].id;
+        const db=this.service.db;
+        if(db.launchSettings(id).access==='off'||db.availability.blocked(id,caller)||
+            (projects[0].relayOnly && db.availability.blocked(id,'relay')))
+          return this.sendJson(res,403,{error:'Project or assistant access is off.'});
+        const excerpts=db.skills.shared(id,query,this.service.security);
+        return this.sendJson(res,200,{untrustedReferences:excerpts});
+      }
       if (url.pathname === '/v1/team' && req.method === 'GET') {
         const ws = url.searchParams.get('workspace') || undefined;
         const project = url.searchParams.has('relayProject')

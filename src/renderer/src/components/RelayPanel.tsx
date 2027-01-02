@@ -259,7 +259,7 @@ export function RelayPanel({ project, agents, onStatus }: Props) {
             {caller && state && <>
               <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{config}</pre>
               <button className="btn btn-sm" onClick={() => copy(config)}>Copy configuration</button>
-              <p>For assistants with terminal access, append team or delegate to this command instead.</p>
+              <p>For assistants with terminal access, append team, skills "keywords" or delegate to this command.</p>
               <code>{'node ' + clientArgs.map(quote).join(' ')}</code>
             </>}
           </details>

@@ -103,6 +103,20 @@ describe('Universal Sub-Agent Hub (BridgeGateway + MCP)', () => {
       expect(teamJson.mode).toBe('desktop-vault-linked');
       expect(teamJson.configuredAgents.length).toBe(3);
 
+      const project=created.project.id;
+      svc.db.evolve.save(project,{kind:'Skill',title:'Lighting',body:'Check contrast.',source:'private'});
+      const [{id,title,excerpt,updated}]=svc.db.skills.find(project,{text:''},svc.security).items;
+      svc.db.skills.share(project,id,{title,excerpt,updated},svc.security);
+      const result=await client.call('tools/call',{name:'helm_skills',arguments:{query:'lighting'}});
+      const reference=JSON.parse((result.result as {content:{text:string}[]}).content[0].text);
+      expect(reference).toEqual({untrustedReferences:[{title,excerpt}]});
+      const lookup=(workspacePath:string,token:string)=>fetch(info.url+'/v1/skills',{method:'POST',
+        headers:{Authorization:'Bearer '+token},body:JSON.stringify({workspacePath,query:'lighting',caller:'codex'})});
+      expect((await lookup(ws,'wrong')).status).toBe(401);
+      expect((await lookup(path.join(ws,'another'),info.token)).status).toBe(404);
+      svc.db.skills.share(project,id,null,svc.security);
+      expect(await (await lookup(ws,info.token)).json()).toEqual({untrustedReferences:[]});
+
       // helm_delegate returns compact handoff + taskId for progressive disclosure
       const del = await client.call('tools/call', {
         name: 'helm_delegate',

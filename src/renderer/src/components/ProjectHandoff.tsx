@@ -1,3 +1,4 @@
+import { SkillMatches } from './Skills';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowRight, Copy } from 'lucide-react';
 import type { ExperienceAPI } from '@shared/experience';
@@ -61,6 +62,12 @@ export function ProjectHandoff({id}:{id:string}) {
     <label>Next task<textarea className="input" rows={3} maxLength={1200}
       placeholder="What should the next assistant do?" value={next} onChange={e=>setNext(e.target.value)}/></label>
     <label className="ev-tick"><input type="checkbox" checked={git} onChange={e=>setGit(e.target.checked)}/>Include branch and commit when available</label>
+    <SkillMatches id={id} text={next} action={item=>{
+      const picked=selected.some(s=>s.id===item.id);
+      return <button className="btn" aria-pressed={picked} disabled={busy||(!picked&&selected.length>=5)}
+        onClick={()=>setSelected(picked?selected.filter(s=>s.id!==item.id):[...selected,{id:item.id,updated:item.updated,title:item.title}])}>
+        {picked?'Remove from handoff':'Include in handoff'}</button>;
+    }}/>
     {!!page?.total && <div className="ev-pick">
       <div className="ev-head"><strong>Optional notes · {selected.length}/5</strong>
         <input type="search" className="input" placeholder="Find a note" aria-label="Find a note" maxLength={256}
@@ -79,6 +86,7 @@ export function ProjectHandoff({id}:{id:string}) {
         <button className="btn" disabled={offset+20>=page.matches} onClick={()=>move(offset+20)}>Next</button>
       </div>}
     </div>}
+    {!!selected.length&&<p>Selected · {selected.map(s=>s.title).join(' · ')}</p>}
     <div className="ev-buttons">
       <button className="btn btn-primary" disabled={!next.trim()||busy} onClick={()=>void prepare()}>Preview prompt <ArrowRight size={14}/></button>
       {selected.length>0&&<button className="btn btn-ghost" onClick={()=>setSelected([])}>Clear notes</button>}

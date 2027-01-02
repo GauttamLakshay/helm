@@ -116,6 +116,27 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     if (event.sender !== mainWindow?.webContents) throw new Error('Use Helm desktop to prepare a handoff.');
     return prepareHandoff(svc.db,svc.security,id,request,project=>svc.getGitStatus(project));
   });
+  ipcMain.handle('helm:findSkills', (event,id:string,query:unknown)=>{
+    if(event.sender !== mainWindow?.webContents) throw new Error('Open Helm to search skills.');
+    return svc.db.skills.find(id,query,svc.security);
+  });
+  ipcMain.handle('helm:stopSkillSharing', (event,id:string)=>{
+    if(event.sender!==mainWindow?.webContents)throw new Error('Open Helm to stop sharing.');
+    svc.db.skills.stopSharing(id);
+  });
+  ipcMain.handle('helm:shareSkill', (event,id:string,key:string,preview:unknown)=>{
+    if(event.sender !== mainWindow?.webContents || event.senderFrame!==mainWindow.webContents.mainFrame)
+      throw new Error('Open Helm to share skills.');
+    svc.db.skills.share(id,key,preview,svc.security);
+  });
+  ipcMain.handle('helm:readSkill', (event,id:string,key:string)=>{
+    if(event.sender !== mainWindow?.webContents) throw new Error('Open Helm to read skills.');
+    return svc.db.skills.read(id,key);
+  });
+  ipcMain.handle('helm:rateSkill', (event,id:string,key:string,updated:string,work:string,verdict:unknown)=>{
+    if(event.sender !== mainWindow?.webContents) throw new Error('Open Helm to rate skills.');
+    svc.db.skills.rate(id,key,updated,work,verdict);
+  });
   const experience = svc.db.experience;
   ipcMain.handle('helm:projectReviews', (_e,id:string)=>experience.reviews(svc.db,id));
   ipcMain.handle('helm:projectLessons', (_e,id:string,topic:import('../shared/build').Recipe|'custom')=>experience.lessons(id,topic));

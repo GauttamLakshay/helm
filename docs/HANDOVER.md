@@ -4,9 +4,15 @@ Helm is a local desktop workshop for people who want to build with the assistant
 
 ## Split for Phase 2
 
-The first workstream owns provider and host Off switches, cancellation and these handover documents. Phase 1 is based on commit `707937c`. If a Phase 2A patch is supplied, inspect it with `git apply --stat`. Apply it with `git am -3 /path/to/Helm-Phase-2A.patch` on a clean branch based on Phase 1. Skip that step if the changes are already integrated. Preserve existing work. Never force-push or reset a shared branch.
+The first workstream includes provider and host Off switches, project reviews, handoff and project skills. Use at most one patch below, only for changes you are missing. Inspect it first and use `git am -3 /path/to/file.patch` on a clean integration branch. Preserve existing work and never force-push.
 
-The first workstream also includes the Phase 3 preview described in [status](DEVELOPMENT-STATUS.md). For a clean Phase 1 checkout, apply `git am -3 /path/to/Helm-Access-and-Experience.patch` to get both changes together. If Phase 2A is already applied, use only `git am -3 /path/to/Helm-Experience-only.patch`. Check existing commits and skip anything already present. Preserve the new Experience IPC methods when wiring up account selectors. Hand off is a user-controlled clipboard feature and works independently of account profiles.
+| Already present | Patch to apply |
+| --- | --- |
+| Phase 1 at `707937c` | `Helm-Through-Skills.patch` |
+| Phase 2A at `7bcfc2f` | `Helm-Experience-and-Skills.patch` |
+| Experience at `a829b79` | `Helm-Skills-only.patch` |
+
+Keep the `helm_skills` lookup read-only in both MCP clients. When account profiles land, apply profile Off to this route as well. The current caller label comes from the local connector. It cannot authenticate a vendor account. Preserve the desktop-only preview and explicit sharing step. Hand off works independently of account profiles.
 
 **The second Codex owns Phase 2B and 2C.** Implement them in separate, tested commits. Start with profiles. Keep the existing design and work without mandatory paid API keys. Do not duplicate the availability service. When working in parallel without the patch, put new logic in isolated modules such as `src/backend/account-profiles.ts` and `src/backend/local-core.ts`. Defer shared wiring until both branches are available.
 

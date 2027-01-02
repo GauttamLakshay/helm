@@ -1,3 +1,4 @@
+import type { SkillsAPI } from './skills';
 import type { ExperienceAPI } from './experience';
 import type { EvolveAPI } from './evolve';
 import type { BuildRequest, AppBuild, BuildState, Appearance } from './build';
@@ -91,7 +92,7 @@ export interface SaveMemoryInput {
   pinned?: boolean;
 }
 
-export interface HelmAPI extends EvolveAPI, ExperienceAPI {
+export interface HelmAPI extends EvolveAPI, ExperienceAPI, SkillsAPI {
   availability(id:string): Promise<import('./availability').Availability[]>;
   setAvailability(id:string,scope:import('./availability').AvailabilityScope,target:string,off:boolean): Promise<import('./availability').Availability[]>;
   codeMap(projectId: string): Promise<CodeMap>;

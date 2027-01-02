@@ -1,3 +1,4 @@
+import { SkillMatches } from './Skills';
 import { BuildLessons, PersonalLook } from './BuildMemory';
 import React,{useEffect,useRef,useState} from 'react';
 import {
@@ -185,6 +186,16 @@ export function BuildPanel({project,active,review}:{project:ProjectRecord;active
         <button className="btn btn-primary bm-submit" disabled={!ready} onClick={submit}>{revision?'Update app':'Build app'}<ArrowUp size={16}/></button>
       </div>
     </div>
+    {active&&<SkillMatches id={id} text={prompt} action={item=>{
+      if(!target||!choice)return <p>Select an assistant above to add this reference to your prompt.</p>;
+      const extra='\n\nReference only · '+item.title+'\n'+item.excerpt+(item.shortened?'…':'');
+      const full=prompt.length+extra.length>2250;
+      const added=prompt.includes(extra);
+      return <button className="btn" disabled={added||full} onClick={()=>{
+        setPrompt(prompt+extra);
+        field.current?.focus();
+      }}>{added?'In your prompt':full?'Shorten your prompt to add this':'Add to prompt · '+extra.length+' characters'}</button>;
+    }}/>}
     {options&&state&&<div className="bm-options">
       <div className="bm-between"><label>Daily AI requests · {state.quota.used} used today (UTC)</label>
         <div className="bm-row"><input type="number" aria-label="Daily AI request limit" min="0" max="10000" className="input" placeholder="Unlimited" value={limit} onChange={e=>setLimit(e.target.value)}/>

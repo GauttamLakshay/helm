@@ -1,3 +1,4 @@
+import { SkillRatings } from './Skills';
 import { useEffect, useState } from 'react';
 import { ArrowRight, ClipboardCheck } from 'lucide-react';
 import { draftLesson, type ProjectReview } from '@shared/experience';
@@ -41,6 +42,7 @@ export function ProjectReviewPanel({id,initial,preview}:{
         {current.evidence.map((line,index)=><p key={index}>{line}</p>)}
         <label><input type="checkbox" checked={draft.include} onChange={e=>update({include:e.target.checked})}/>Include these details in the note</label>
       </div>
+      {!current.id.startsWith('attempt-')&&<SkillRatings key={current.id} id={id} work={current.id}/>}
       <p>{current.suggestion}</p>
       <div className="ev-learnings">
         <label>What worked?<textarea className="input" rows={4} maxLength={4000} placeholder="Keep doing this…" value={draft.keep} onChange={e=>update({keep:e.target.value})}/></label>
