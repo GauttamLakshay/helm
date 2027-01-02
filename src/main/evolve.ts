@@ -57,11 +57,13 @@ export function registerEvolve(store: EvolveStore, window: () => BrowserWindow |
     });
     if (pick.canceled || !pick.filePaths[0]) return null;
     const data = await readBackup(pick.filePaths[0],password);
-    const summary = data.project+' · '+data.entries.length+(data.entries.length===1?' entry · ':' entries · ')+new Date(data.created).toLocaleString();
-    if (action === 'verify') return 'Verified — '+summary;
+    const revCount = data.version === 2 ? data.skillRevisions.length : 0;
+    const revLabel = revCount ? ' · '+revCount+(revCount===1?' skill revision':' skill revisions') : '';
+    const summary = data.project+' · '+data.entries.length+(data.entries.length===1?' entry':' entries')+revLabel+' · '+new Date(data.created).toLocaleString();
+    if (action === 'verify') return 'Verified (v'+data.version+') — '+summary;
     const confirm = await dialog.showMessageBox(win,{
       type:'question',message:'Merge into '+store.projectName(id)+'?',
-      detail:summary+'\n\nExisting entries stay in place. Exact duplicates are skipped.',
+      detail:summary+'\n\nExisting entries stay in place. Exact duplicates are skipped. Ratings and sharing grants are never restored.',
       buttons:['Cancel','Merge entries'],cancelId:0,defaultId:0,
     });
     if (confirm.response !== 1) return null;

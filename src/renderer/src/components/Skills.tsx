@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, ChevronRight, FileUp, Layers, Search } from 'lucide-react';
+import { ArrowUpRight, ChevronRight, FileUp, GitBranch, History, Layers, Search, Trash2 } from 'lucide-react';
 import type { KnowledgeInput } from '@shared/evolve';
+import { verificationLabel, type ForgeDraft, type ForgeDraftSummary } from '@shared/forge';
 import { skillDraft, starters, type SkillResult, type SkillsAPI, type Verdict } from '@shared/skills';
 import { getBridgeAPI } from '../api';
 import './skills.css';
+import './forge.css';
 
 type Page = Awaited<ReturnType<SkillsAPI['findSkills']>>;
 type Edit = (draft:KnowledgeInput,key?:string)=>void;
@@ -31,15 +33,50 @@ function score(s:SkillResult) {
   return s.helped+s.missed ? s.helped+' helped · '+s.missed+' missed' : 'No ratings yet';
 }
 
-export function SkillShelf({id,work,edit}:{id:string;work?:string;edit?:Edit}) {
+export function SkillShelf({id,work,edit,onForge,onHistory}:{
+  id:string; work?:string; edit?:Edit; onForge?:(draft:ForgeDraft|null)=>void; onHistory?:(skillId:string)=>void;
+}) {
   const [text,search]=useState('');
   const [message,notify]=useState('');
   const [busy,lock]=useState(false);
   const [sharing,choose]=useState('');
   const [error,fail]=useState('');
+  const [drafts,setDrafts]=useState<ForgeDraftSummary[]>([]);
+  const [confirmDiscard,setConfirmDiscard]=useState('');
   const file=useRef<HTMLInputElement>(null);
   const {page,failed,offset,move,reload}=useSkills(id,text,work);
   const api=getBridgeAPI();
+  async function loadDrafts() {
+    if(!onForge)return;
+    try { setDrafts(await api.forgeDrafts(id)); } catch { /* ignore */ }
+  }
+  useEffect(()=>{ void loadDrafts(); },[id,onForge]);
+  async function openDraft(draftId:string) {
+    if(!onForge)return;
+    lock(true);fail('');
+    try { onForge(await api.openForgeDraft(id,draftId)); }
+    catch(err){ fail(err instanceof Error?err.message:'Could not open draft.'); void loadDrafts(); }
+    finally { lock(false); }
+  }
+  async function discardDraft(draftId:string) {
+    if(confirmDiscard!==draftId){setConfirmDiscard(draftId);return;}
+    lock(true);fail('');notify('');
+    try {
+      await api.discardForgeDraft(id,draftId);
+      setConfirmDiscard('');
+      notify('Draft discarded.');
+      await loadDrafts();
+      reload();
+    } catch { fail('Could not discard this draft.'); }
+    finally { lock(false); }
+  }
+  async function reviseSkill(skillId:string) {
+    if(!onForge)return;
+    lock(true);fail('');
+    try { onForge(await api.startForgeFromEntry(id,skillId)); }
+    catch(err){ fail(err instanceof Error?err.message:'Could not start revision.'); }
+    finally { lock(false); }
+  }
   async function stopAll() {
     lock(true);fail('');notify('');
     try { await api.stopSkillSharing(id);notify('Skill sharing stopped for this project.'); }
@@ -98,9 +135,31 @@ export function SkillShelf({id,work,edit}:{id:string;work?:string;edit?:Edit}) {
           const input=e.target.files?.[0]; e.target.value=''; if(input)void read(input);
         }}/>
         <button className="btn" disabled={busy} onClick={()=>file.current?.click()}><FileUp size={15}/> Import Markdown</button>
-        <button className="btn btn-primary" onClick={()=>edit({title:'',kind:'Skill',source:'',body:''})}>New skill</button>
+        {onForge&&<button className="btn btn-primary" disabled={busy} onClick={()=>onForge(null)}>New draft</button>}
+        <button className={onForge?'btn':'btn btn-primary'} onClick={()=>edit({title:'',kind:'Skill',source:'',body:''})}>Quick skill</button>
       </>}
     </div>
+    {edit&&onForge&&drafts.length>0&&<div className="fg-drafts">
+      <div className="fg-drafts-head">
+        <strong>Private drafts · {drafts.length}</strong>
+        <small>Hidden from Build, Hand off and AI lookups until approved</small>
+      </div>
+      {drafts.map(d=><div className="fg-draft-row" key={d.id}>
+        <div className="fg-draft-meta">
+          <strong>{d.title}</strong>
+          <small>
+            {d.skillId?`Pending revision (base v${d.baseVersion??'?'})`:'New skill draft'} · {d.sourceType}
+            {d.errorCount?` · ${d.errorCount} to fix`:d.warningCount?` · ${d.warningCount} warning${d.warningCount===1?'':'s'}`:''}
+          </small>
+        </div>
+        <div className="fg-row-actions">
+          <button className="btn" disabled={busy} onClick={()=>void openDraft(d.id)}>Open draft</button>
+          <button className="btn btn-ghost" disabled={busy} aria-label={`Discard ${d.title}`} onClick={()=>void discardDraft(d.id)}>
+            {confirmDiscard===d.id?'Confirm discard':<Trash2 size={14}/>}
+          </button>
+        </div>
+      </div>)}
+    </div>}
     {edit&&!!page?.shared&&<div className="ev-buttons">
       <p>{page.shared} {page.shared===1?'skill is':'skills are'} shared in this project.</p>
       <button className="btn btn-ghost" disabled={busy} onClick={()=>void stopAll()}>Stop sharing all</button>
@@ -110,13 +169,24 @@ export function SkillShelf({id,work,edit}:{id:string;work?:string;edit?:Edit}) {
     {page&&!page.total&&<p>{text?'No skills match this search.':work?'Save a skill in Evolve to rate it here.':'Add a starter below or import a SKILL.md file. Review the text before saving.'}</p>}
     {page?.items.map(item=><div className="sk-row" key={item.id}>
       {edit?<><button className="sk-open" onClick={()=>void open(item)}>
-        <Layers size={16}/><span><strong>{item.title}</strong><small>{item.excerpt}</small></span>
+        <Layers size={16}/><span><strong>{item.title}</strong><small>{item.excerpt}</small>
+          {(item.version||item.verificationState||item.hasPendingDraft||item.limitation)&&<div className="fg-skill-meta">
+            {item.version&&<span className="fg-badge">v{item.version}</span>}
+            {item.verificationState&&<span className="fg-badge">{verificationLabel(item.verificationState)}</span>}
+            {item.hasPendingDraft&&<span className="fg-badge fg-warn">Pending revision</span>}
+            {item.limitation&&<span className="fg-badge">{item.limitation}</span>}
+          </div>}
+        </span>
         <small>{score(item)}</small><ChevronRight size={15}/>
       </button>
-      {item.sharedUntil?<button className="btn" disabled={busy} onClick={()=>void share(item,false)}>
-        Stop sharing · until {new Date(item.sharedUntil).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
-      </button>:<button className="btn" disabled={busy} aria-expanded={sharing===item.id}
-        onClick={()=>choose(sharing===item.id?'':item.id)}>Share with AI</button>}
+      <div className="fg-row-actions">
+        {onForge&&<button className="btn" disabled={busy} onClick={()=>void reviseSkill(item.id)}><GitBranch size={13}/> Revise</button>}
+        {onHistory&&<button className="btn" disabled={busy} onClick={()=>onHistory(item.id)}><History size={13}/> History</button>}
+        {item.sharedUntil?<button className="btn" disabled={busy} onClick={()=>void share(item,false)}>
+          Stop sharing · until {new Date(item.sharedUntil).toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})}
+        </button>:<button className="btn" disabled={busy} aria-expanded={sharing===item.id}
+          onClick={()=>choose(sharing===item.id?'':item.id)}>Share with AI</button>}
+      </div>
       {sharing===item.id&&!item.sharedUntil&&<div className="sk-preview">
         <strong>{item.title}</strong>
         <p>{item.excerpt}</p>
@@ -162,7 +232,7 @@ export function SkillMatches({id,text,action}:{id:string;text:string;action:(ite
     <summary>{page.items.length} matching {page.items.length===1?'skill':'skills'} from Evolve</summary>
     {page.items.map(item=><article key={item.id}>
       <strong>{item.title}</strong>
-      <small>{score(item)} · Matched {item.matches.slice(0,4).join(', ')}</small>
+      <small>{item.version?`v${item.version} · `:''}{score(item)} · Matched {item.matches.slice(0,4).join(', ')}{item.verificationState?` · ${verificationLabel(item.verificationState)}`:''}{item.limitation?` · ${item.limitation}`:''}</small>
       <p>{item.excerpt}{item.shortened?'…':''}</p>
       {action(item)}
     </article>)}

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { ArrowRight, BookOpen, Check, Compass, Copy, Layers, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { channels, type Channel, type DiscoveryItem, type DiscoverySettings, type DiscoveryState } from '@shared/discovery';
 import type { KnowledgeInput } from '@shared/evolve';
+import type { ForgeDraft } from '@shared/forge';
 import { getBridgeAPI } from '../api';
 import './discovery.css';
 
@@ -24,7 +25,7 @@ function label(id:string) {
   return channels[id as Channel]??id.replace(/^repo:/,'');
 }
 
-export function DiscoveryPanel({id,refreshLibrary}:{id:string;refreshLibrary:()=>void}) {
+export function DiscoveryPanel({id,refreshLibrary,onForge}:{id:string;refreshLibrary:()=>void;onForge?:(draft:ForgeDraft)=>void}) {
   const api=getBridgeAPI();
   const [data,setData]=useState<DiscoveryState>();
   const [form,setForm]=useState<DiscoverySettings>();
@@ -82,6 +83,10 @@ export function DiscoveryPanel({id,refreshLibrary}:{id:string;refreshLibrary:()=
           await api.saveDiscovery(id,key,entry);
           refreshLibrary();edit(undefined);notify('Saved to '+(skill?'project skills':'your library')+'. Private until you share it.');
         })}>Save {skill?'skill':'source'}</button>
+        {onForge&&<button disabled={busy||!entry.title.trim()||!entry.body.trim()} className="btn" onClick={()=>void run(async()=>{
+          const draft=await api.startForgeFromDiscovery(id,key,entry);
+          onForge(draft);
+        })}><Layers size={14}/> Draft in Forge</button>}
         <button className="btn btn-ghost" disabled={busy} onClick={()=>{clear();edit(undefined);}}>Back to inbox</button>
       </div>
     </div>;

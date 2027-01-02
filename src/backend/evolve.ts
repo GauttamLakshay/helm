@@ -2,6 +2,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { createHash, randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import { knowledgeKinds, type KnowledgeEntry, type KnowledgeInput } from '../shared/evolve';
+import type { RevisionBackup } from './forge';
 
 const text = (max: number) => z.string().trim().max(max).refine(s => !s.includes('\0'));
 const input = z.strictObject({
@@ -11,13 +12,29 @@ const input = z.strictObject({
   source: text(2048),
 });
 const entry = input.extend({ updated: z.iso.datetime() });
-export const snapshotSchema = z.strictObject({
+export const snapshotV1Schema = z.strictObject({
   version: z.literal(1),
   project: z.string().max(4096),
   created: z.iso.datetime(),
   entries: z.array(entry),
 });
-export type Snapshot = z.infer<typeof snapshotSchema>;
+export const snapshotSchema = snapshotV1Schema;
+export type SnapshotV1 = z.infer<typeof snapshotV1Schema>;
+export type SnapshotV2 = {
+  version: 2;
+  project: string;
+  created: string;
+  entries: SnapshotV1['entries'];
+  skillRevisions: RevisionBackup[];
+};
+export type Snapshot = SnapshotV1 | SnapshotV2;
+
+export interface EvolveForgeHook {
+  beforeDirectEdit?(project: string, skillId: string): void;
+  afterDirectEdit?(project: string, skillId: string): void;
+  exportRevisions(project: string): RevisionBackup[];
+  importRevisions(project: string, revisions: RevisionBackup[]): number;
+}
 
 // Keep both the file reader and the largest possible export bounded.
 export const MAX_PAYLOAD = 64 * 1024 * 1024;
@@ -36,6 +53,7 @@ function digest({ kind, title, body, source }: KnowledgeInput) {
 
 export class EvolveStore {
   private readonly fts: boolean;
+  private forgeHook?: EvolveForgeHook;
 
   constructor(private db: DatabaseSync) {
     db.exec(`
@@ -119,9 +137,11 @@ export class EvolveStore {
   private put(project: string, note: Snapshot['entries'][number], id?: string) {
     const fields = [note.kind,note.title,note.body,note.source,note.updated,digest(note),Buffer.byteLength(JSON.stringify(note))+1];
     if (id !== undefined) {
+      if (note.kind === 'Skill') this.forgeHook?.beforeDirectEdit?.(project, id);
       const result = this.db.prepare(`UPDATE evolve_notes SET kind=?,title=?,body=?,source=?,updated=?,digest=?,bytes=?
         WHERE project=? AND id=?`).run(...fields,project,id);
       if (!result.changes) throw new Error('Entry no longer exists.');
+      if (note.kind === 'Skill') this.forgeHook?.afterDirectEdit?.(project, id);
       return 1;
     }
     return Number(this.db.prepare(`INSERT INTO evolve_notes(kind,title,body,source,updated,digest,bytes,project,id)
@@ -155,15 +175,42 @@ export class EvolveStore {
     return String(row.name).slice(0,4096);
   }
 
+  attachForge(hook: EvolveForgeHook) {
+    this.forgeHook = hook;
+  }
+
   snapshot(project: string): Snapshot {
     const name = this.projectName(project);
     const entries = this.db.prepare('SELECT kind,title,body,source,updated FROM evolve_notes WHERE project=? ORDER BY updated DESC,id')
       .all(project) as unknown as Snapshot['entries'];
-    return {version:1,project:name,created:new Date().toISOString(),entries};
+    const skillRevisions = this.forgeHook?.exportRevisions(project) ?? [];
+    if (skillRevisions.length > 0) {
+      return { version: 2, project: name, created: new Date().toISOString(), entries, skillRevisions };
+    }
+    return { version: 1, project: name, created: new Date().toISOString(), entries };
   }
 
   merge(project: string, snapshot: Snapshot) {
-    return this.change(project, () => snapshot.entries.reduce((n, note) => n + this.put(project,note),0));
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.settings(project);
+      const addedEntries = snapshot.entries.reduce((n, note) => n + this.put(project, note), 0);
+      const addedRevisions =
+        snapshot.version === 2 && this.forgeHook
+          ? this.forgeHook.importRevisions(project, snapshot.skillRevisions)
+          : 0;
+      if (addedEntries || addedRevisions) {
+        if (this.size(project).bytes > MAX_PAYLOAD - 32768) {
+          throw new Error('Library exceeds the 64 MiB backup limit.');
+        }
+        this.db.prepare('UPDATE evolve_settings SET revision=revision+1 WHERE project=?').run(project);
+      }
+      this.db.exec('COMMIT');
+      return addedEntries;
+    } catch (err) {
+      this.db.exec('ROLLBACK');
+      throw err;
+    }
   }
 
   saved(project: string, revision: number, created: string, daily?: { folder:string; secret:string }) {

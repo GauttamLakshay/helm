@@ -33,7 +33,14 @@ function preview(item:KnowledgeEntry,guard:SecurityGuard) {
   return {title:guard.redact(item.title).text,excerpt:body.slice(0,420).join(''),shortened:body.length>420};
 }
 
+export interface SkillForgeHook {
+  recordRating(project: string, skillId: string, work: string, verdict: 'helped' | 'missed' | null): void;
+  skillMeta(project: string, skillId: string, digest?: string): Partial<Pick<SkillResult, 'version' | 'verificationState' | 'licenseKnown' | 'limitation' | 'hasPendingDraft' | 'lintErrors' | 'lintWarnings'>>;
+}
+
 export class SkillStore {
+  private forgeHook?: SkillForgeHook;
+
   constructor(private sql:DatabaseSync) {
     sql.exec(`
       CREATE INDEX IF NOT EXISTS evolve_skills ON evolve_notes(project,updated DESC) WHERE kind='Skill';
@@ -55,6 +62,10 @@ export class SkillStore {
     `);
   }
 
+  attachForge(hook: SkillForgeHook) {
+    this.forgeHook = hook;
+  }
+
   private checkWork(project:string, work:string) {
     const found=this.sql.prepare(`SELECT 1 FROM app_builds WHERE project_id=? AND id=?
       UNION ALL SELECT 1 FROM workflow_runs WHERE project_id=? AND id=? AND status IN ('completed','failed','cancelled')`)
@@ -72,6 +83,7 @@ export class SkillStore {
       if (verdict===null) this.sql.prepare('DELETE FROM skill_results WHERE note=? AND work=?').run(id,work);
       else this.sql.prepare(`INSERT INTO skill_results VALUES(?,?,?)
         ON CONFLICT(note,work) DO UPDATE SET verdict=excluded.verdict`).run(id,work,verdict);
+      this.forgeHook?.recordRating(project,id,work,verdict);
       this.sql.exec('COMMIT');
     } catch(err) { this.sql.exec('ROLLBACK'); throw err; }
   }
@@ -155,13 +167,16 @@ export class SkillStore {
       count(*) FILTER (WHERE verdict='missed') missed,max(CASE WHEN work=? THEN verdict END) verdict
       FROM skill_results WHERE note=?`);
     const expires=this.sql.prepare('SELECT expires FROM shared_skills WHERE note=? AND updated=? AND expires>?');
+    const digestOf=this.sql.prepare("SELECT digest FROM evolve_notes WHERE project=? AND id=? AND kind='Skill'");
     const items:SkillResult[]=hits.slice(offset).map(({id,matches})=>{
       const item=this.read(project,id);
+      const digestRow=digestOf.get(project,id);
+      const meta=this.forgeHook?.skillMeta(project,id,digestRow?String(digestRow.digest):undefined)??{};
       const result=stats.get(work??null,id)!;
       const until=expires.get(id,item.updated,Date.now())?.expires;
       return {id,...preview(item,guard),updated:item.updated,
         matches,helped:Number(result.helped),missed:Number(result.missed),verdict:result.verdict as SkillResult['verdict'],
-        sharedUntil:until?Number(until):null};
+        sharedUntil:until?Number(until):null,...meta};
     });
     const active=this.sql.prepare(`SELECT count(*) count,min(s.expires) expiry
       FROM shared_skills s JOIN evolve_notes n ON n.id=s.note AND n.digest=s.digest AND n.updated=s.updated

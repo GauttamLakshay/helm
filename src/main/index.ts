@@ -137,6 +137,34 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     if(event.sender !== mainWindow?.webContents) throw new Error('Open Helm to rate skills.');
     svc.db.skills.rate(id,key,updated,work,verdict);
   });
+  const forgeDesktop = (event: Electron.IpcMainInvokeEvent) => {
+    if (event.sender !== mainWindow?.webContents || event.senderFrame !== mainWindow.webContents.mainFrame) {
+      throw new Error('Open Helm to use Skill Forge.');
+    }
+    return svc.db.forge;
+  };
+  ipcMain.handle('helm:forgeDrafts', (e,id:string) => forgeDesktop(e).listDrafts(id, svc.security));
+  ipcMain.handle('helm:openForgeDraft', (e,id:string,draftId:string) => forgeDesktop(e).openDraft(id, draftId));
+  ipcMain.handle('helm:saveForgeDraft', (e,id:string,input:import('../shared/forge').ForgeDraftInput) =>
+    forgeDesktop(e).saveDraft(id, input, svc.security));
+  ipcMain.handle('helm:discardForgeDraft', (e,id:string,draftId:string) => forgeDesktop(e).discardDraft(id, draftId));
+  ipcMain.handle('helm:previewForgeDraft', (e,id:string,input:import('../shared/forge').ForgeDraftInput) =>
+    forgeDesktop(e).preview(id, input, svc.security));
+  ipcMain.handle('helm:approveForgeDraft', (e,id:string,draftId:string,expectedUpdatedAt:string,confirmReviewed:boolean) =>
+    forgeDesktop(e).approveDraft(id, draftId, expectedUpdatedAt, confirmReviewed, svc.security));
+  ipcMain.handle('helm:startForgeFromReview', (e,id:string,reviewId:string,keep:string,change:string,includeEvidence:boolean) =>
+    forgeDesktop(e).createDraftFromReview(id, reviewId, keep, change, includeEvidence));
+  ipcMain.handle('helm:startForgeFromEntry', (e,id:string,entryId:string) =>
+    forgeDesktop(e).createDraftFromEntry(id, entryId));
+  ipcMain.handle('helm:startForgeFromDiscovery', (e,id:string,key:string,entry:import('../shared/evolve').KnowledgeInput) =>
+    forgeDesktop(e).createDraftFromDiscovery(id, key, entry));
+  ipcMain.handle('helm:skillHistory', (e,id:string,skillId:string) => forgeDesktop(e).history(id, skillId));
+  ipcMain.handle('helm:diffSkillRevisions', (e,id:string,skillId:string,fromId:string,toId:string) =>
+    forgeDesktop(e).diff(id, skillId, fromId, toId));
+  ipcMain.handle('helm:rollbackSkill', (e,id:string,skillId:string,targetId:string,expectedActiveId:string) =>
+    forgeDesktop(e).rollback(id, skillId, targetId, expectedActiveId));
+  ipcMain.handle('helm:forgeRefinementPrompt', (e,id:string,draftId:string,includeEvidence:boolean) =>
+    forgeDesktop(e).refinementPrompt(id, draftId, includeEvidence, svc.security));
   const experience = svc.db.experience;
   ipcMain.handle('helm:projectReviews', (_e,id:string)=>experience.reviews(svc.db,id));
   ipcMain.handle('helm:projectLessons', (_e,id:string,topic:import('../shared/build').Recipe|'custom')=>experience.lessons(id,topic));

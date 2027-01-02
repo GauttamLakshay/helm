@@ -17,6 +17,23 @@ const api: HelmAPI = {
   shareSkill: (id,key,preview) => ipcRenderer.invoke('helm:shareSkill',id,key,preview),
   readSkill: (id,key) => ipcRenderer.invoke('helm:readSkill',id,key),
   rateSkill: (id,key,updated,work,verdict) => ipcRenderer.invoke('helm:rateSkill',id,key,updated,work,verdict),
+  forgeDrafts: id => ipcRenderer.invoke('helm:forgeDrafts',id),
+  openForgeDraft: (id,draftId) => ipcRenderer.invoke('helm:openForgeDraft',id,draftId),
+  saveForgeDraft: (id,input) => ipcRenderer.invoke('helm:saveForgeDraft',id,input),
+  discardForgeDraft: (id,draftId) => ipcRenderer.invoke('helm:discardForgeDraft',id,draftId),
+  previewForgeDraft: (id,input) => ipcRenderer.invoke('helm:previewForgeDraft',id,input),
+  approveForgeDraft: (id,draftId,expectedUpdatedAt,confirmReviewed) =>
+    ipcRenderer.invoke('helm:approveForgeDraft',id,draftId,expectedUpdatedAt,confirmReviewed),
+  startForgeFromReview: (id,reviewId,keep,change,includeEvidence) =>
+    ipcRenderer.invoke('helm:startForgeFromReview',id,reviewId,keep,change,includeEvidence),
+  startForgeFromEntry: (id,entryId) => ipcRenderer.invoke('helm:startForgeFromEntry',id,entryId),
+  startForgeFromDiscovery: (id,key,entry) => ipcRenderer.invoke('helm:startForgeFromDiscovery',id,key,entry),
+  skillHistory: (id,skillId) => ipcRenderer.invoke('helm:skillHistory',id,skillId),
+  diffSkillRevisions: (id,skillId,fromId,toId) => ipcRenderer.invoke('helm:diffSkillRevisions',id,skillId,fromId,toId),
+  rollbackSkill: (id,skillId,targetId,expectedActiveId) =>
+    ipcRenderer.invoke('helm:rollbackSkill',id,skillId,targetId,expectedActiveId),
+  forgeRefinementPrompt: (id,draftId,includeEvidence) =>
+    ipcRenderer.invoke('helm:forgeRefinementPrompt',id,draftId,includeEvidence),
   prepareHandoff: (id,options) => ipcRenderer.invoke('helm:prepareHandoff',id,options),
   projectReviews: id => ipcRenderer.invoke('helm:projectReviews',id),
   projectLessons: (id,topic) => ipcRenderer.invoke('helm:projectLessons',id,topic),

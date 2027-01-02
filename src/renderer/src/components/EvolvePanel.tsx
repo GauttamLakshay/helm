@@ -1,3 +1,4 @@
+import { ForgeEditor, ForgeHistoryView } from './SkillForge';
 import { DiscoveryPanel } from './Discovery';
 import { SkillShelf } from './Skills';
 import { ProjectHandoff } from './ProjectHandoff';
@@ -5,9 +6,10 @@ import { ProjectReviewPanel } from './ProjectReview';
 import { useEffect, useState } from 'react';
 import {
   Compass, Archive, ArrowLeft, ClipboardCheck, Copy, ArrowRight, BookOpen, Check, ChevronRight, FileText,
-  FlaskConical, HardDrive, Layers, Link2, LockKeyhole, Plus, Search, Trash2,
+  FlaskConical, HardDrive, History, Layers, Link2, LockKeyhole, Plus, Search, Trash2,
 } from 'lucide-react';
 import { knowledgeKinds, type BackupAction, type KnowledgeInput, type LibraryPage } from '@shared/evolve';
+import type { ForgeDraft } from '@shared/forge';
 import type { MemoryEntry } from '@shared/types';
 import { getBridgeAPI } from '../api';
 import './evolve.css';
@@ -24,7 +26,9 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
   const [query,setQuery] = useState('');
   const [offset,setOffset] = useState(0);
   const [refresh,reload] = useState(0);
-  const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'|'discover'>(review?'review':'list');
+  const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'|'discover'|'forge'|'history'>(review?'review':'list');
+  const [forgeDraft,setForgeDraft] = useState<ForgeDraft|null>(null);
+  const [historySkillId,setHistorySkillId] = useState<string>('');
   const [initial,setInitial]=useState(review);
   const [skills,setSkills] = useState(false);
   const [discoveries,setDiscoveries]=useState(0);
@@ -67,6 +71,12 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
   function openEditor(entry: KnowledgeInput = blank, key?:string) {
     clear(); edit(key); setNote(entry); show('editor');
   }
+  function openForge(draft: ForgeDraft | null) {
+    clear(); setForgeDraft(draft); show('forge');
+  }
+  function openHistory(skillId: string) {
+    clear(); setHistorySkillId(skillId); show('history');
+  }
   async function run(work:()=>Promise<void>) {
     if (busy) return;
     setBusy(true); fail(''); notify('');
@@ -74,7 +84,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
     catch (err) { fail(String(err instanceof Error ? err.message : err).replace(/^.*?Error: /,'')); }
     finally { setBusy(false); }
   }
-  function back() { clear(); show('list'); }
+  function back() { clear(); setForgeDraft(null); show('list'); }
   function backup(action:BackupAction) {
     void run(async()=>{
       const result = await api.knowledgeBackup(id,action,action === 'disable' ? '' : password);
@@ -91,7 +101,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
       <div>
         {view==='list' && skills && <button className="ev-back" onClick={()=>setSkills(false)}><ArrowLeft size={14}/> Evolve</button>}
         {view !== 'list' && <button disabled={busy} className="ev-back" onClick={back}><ArrowLeft size={14}/> {skills?'Project skills':'Evolve'}</button>}
-        <h1>{view==='list'?(skills?'Project skills':'Evolve'):view==='discover'?'Discover':view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
+        <h1>{view==='list'?(skills?'Project skills':'Evolve'):view==='discover'?'Discover':view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':view==='forge'?'Skill Forge':view==='history'?'Version history':editing?'Edit entry':'New entry'}</h1>
         {view==='list' && !skills && <p>Keep the ideas, sources and techniques that worked in this project.</p>}
       </div>
       {view==='list' && !skills && <div className="ev-buttons">
@@ -104,10 +114,17 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
     {error && <div className="ev-status" role="alert">{error}</div>}
     {message && <div className="ev-status" role="status"><Check size={16}/>{message}</div>}
     {page?.backupError && <div className="ev-status" role="alert">{page.backupError}</div>}
-    {view==='discover' && <DiscoveryPanel id={id} refreshLibrary={()=>{setQuery('');setOffset(0);reload(n=>n+1);}}/>}
+    {view==='discover' && <DiscoveryPanel id={id} refreshLibrary={()=>{setQuery('');setOffset(0);reload(n=>n+1);}} onForge={draft=>{setSkills(true);openForge(draft);}}/>}
     {view==='handoff' && <ProjectHandoff id={id}/>}
-    {view==='review' && <ProjectReviewPanel id={id} initial={initial} preview={openEditor}/>}
-    {view==='list' && skills && <SkillShelf id={id} edit={openEditor}/>}
+    {view==='review' && <ProjectReviewPanel id={id} initial={initial} preview={openEditor} onForge={draft=>{setSkills(true);openForge(draft);}}/>}
+    {view==='forge' && <ForgeEditor id={id} initialDraft={forgeDraft}
+      onDone={msg=>{setSkills(true);setQuery('');setOffset(0);reload(n=>n+1);back();notify(msg);}}
+      onApproved={(_skillId,version)=>{setSkills(true);setQuery('');setOffset(0);reload(n=>n+1);back();notify(`Approved v${version} in Project skills. It stays private until you share it.`);}}
+      onCancel={back}/>}
+    {view==='history' && historySkillId && <ForgeHistoryView id={id} skillId={historySkillId}
+      onOpenDraft={draft=>{setSkills(true);openForge(draft);}}
+      onChanged={msg=>{reload(n=>n+1);notify(msg);}}/>}
+    {view==='list' && skills && <SkillShelf id={id} edit={openEditor} onForge={openForge} onHistory={openHistory}/>}
     {view==='list' && !skills && <>
       <div className="sk-nav">
       <label className="ev-search"><Search size={17}/><input type="search" maxLength={256} aria-label="Search knowledge"
@@ -172,6 +189,14 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
         <button className="btn btn-ghost" type="button" disabled={busy} onClick={back}>Cancel</button>
         {editing && note.kind==='Note' && <button className="btn" type="button" disabled={busy}
           onClick={()=>openEditor({...note,kind:'Skill'})}>Copy as skill</button>}
+        {editing && note.kind!=='Skill' && <button className="btn" type="button" disabled={busy}
+          onClick={()=>void run(async()=>{const d=await api.startForgeFromEntry(id,editing);setSkills(true);openForge(d);})}>Turn into skill</button>}
+        {editing && note.kind==='Skill' && <>
+          <button className="btn" type="button" disabled={busy}
+            onClick={()=>void run(async()=>{const d=await api.startForgeFromEntry(id,editing);setSkills(true);openForge(d);})}>Revise in Forge</button>
+          <button className="btn" type="button" disabled={busy}
+            onClick={()=>{setSkills(true);openHistory(editing);}}><History size={14}/> History</button>
+        </>}
         {editing && <button disabled={busy} type="button" className="btn ev-delete" onClick={()=>{
           if (!confirmDelete) {setConfirmDelete(true);return;}
           void run(async()=>{ await api.removeKnowledge(id,editing); back(); notify('Entry deleted. Existing backups are unchanged.'); });

@@ -1,4 +1,5 @@
 import { Discovery } from './discovery';
+import { SkillForge } from './forge';
 import { SkillStore } from './skills';
 import { ExperienceStore } from './experience';
 import { AvailabilityStore } from './availability';
@@ -72,6 +73,7 @@ export class HelmDB {
   readonly experience: ExperienceStore;
   readonly evolve: EvolveStore;
   readonly skills: SkillStore;
+  readonly forge: SkillForge;
   readonly discovery: Discovery;
 
   constructor(dbPath: string) {
@@ -87,6 +89,9 @@ export class HelmDB {
     this.experience = new ExperienceStore(this.db);
     this.evolve = new EvolveStore(this.db);
     this.skills = new SkillStore(this.db);
+    this.forge = new SkillForge(this.db, this);
+    this.evolve.attachForge(this.forge);
+    this.skills.attachForge(this.forge);
     this.discovery = new Discovery(this.db,this);
   }
 

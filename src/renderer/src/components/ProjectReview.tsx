@@ -1,15 +1,18 @@
 import { SkillRatings } from './Skills';
 import { useEffect, useState } from 'react';
-import { ArrowRight, ClipboardCheck } from 'lucide-react';
+import { ArrowRight, ClipboardCheck, Layers } from 'lucide-react';
 import { draftLesson, type ProjectReview } from '@shared/experience';
 import type { KnowledgeInput } from '@shared/evolve';
+import type { ForgeDraft } from '@shared/forge';
 import { getBridgeAPI } from '../api';
 
-export function ProjectReviewPanel({id,initial,preview}:{
-  id:string; initial?:string; preview:(draft:KnowledgeInput)=>void;
+export function ProjectReviewPanel({id,initial,preview,onForge}:{
+  id:string; initial?:string; preview:(draft:KnowledgeInput)=>void; onForge?:(draft:ForgeDraft)=>void;
 }) {
   const [reviews,setReviews]=useState<ProjectReview[]>();
   const [error,setError]=useState(false);
+  const [forgeError,setForgeError]=useState('');
+  const [forging,setForging]=useState(false);
   const [selected,select]=useState(initial ?? '');
   const [drafts,setDrafts]=useState<Record<string,{keep:string;change:string;include:boolean}>>({});
   useEffect(()=>{
@@ -51,8 +54,17 @@ export function ProjectReviewPanel({id,initial,preview}:{
       <div className="ev-buttons">
         <button className="btn btn-primary" disabled={!draft.keep.trim()&&!draft.change.trim()}
           onClick={()=>preview(draftLesson(current,draft.keep,draft.change,draft.include))}>Review note <ArrowRight size={14}/></button>
+        {onForge&&<button className="btn" disabled={forging||(!draft.keep.trim()&&!draft.change.trim())}
+          onClick={()=>{
+            setForging(true);setForgeError('');
+            void getBridgeAPI().startForgeFromReview(id,current.id,draft.keep,draft.change,draft.include)
+              .then(onForge)
+              .catch(err=>setForgeError(String(err instanceof Error?err.message:err).replace(/^.*?Error: /,'')))
+              .finally(()=>setForging(false));
+          }}><Layers size={14}/> Turn into skill</button>}
         <p>You can edit it before saving. No AI calls.</p>
       </div>
+      {forgeError&&<p role="alert">{forgeError}</p>}
     </> : <p>This version is outside the recent history. Choose a different version above.</p>}
   </div>;
 }

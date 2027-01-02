@@ -3,9 +3,19 @@ import { open, rename, unlink } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import { gzip, gunzip } from 'node:zlib';
-import { MAX_PAYLOAD, snapshotSchema, type EvolveStore, type Snapshot } from './evolve';
+import { z } from 'zod';
+import { MAX_PAYLOAD, snapshotV1Schema, type EvolveStore, type Snapshot } from './evolve';
+import { revisionBackupSchema } from './forge';
 
-const magic = Buffer.from('HELM-EVOLVE-1\n');
+const magicV1 = Buffer.from('HELM-EVOLVE-1\n');
+const magicV2 = Buffer.from('HELM-EVOLVE-2\n');
+const snapshotV2Schema = z.strictObject({
+  version: z.literal(2),
+  project: z.string().max(4096),
+  created: z.iso.datetime(),
+  entries: snapshotV1Schema.shape.entries,
+  skillRevisions: z.array(revisionBackupSchema),
+});
 const maxFile = MAX_PAYLOAD + 1024 * 1024;
 export function checkPassword(value: string) {
   if (typeof value !== 'string' || value.trim().length < 12 || value.length > 512)
@@ -21,6 +31,7 @@ function keyFor(password: string, salt: Buffer) {
 }
 
 async function encode(data: Snapshot, password: string) {
+  const header = data.version === 2 ? magicV2 : magicV1;
   const salt = randomBytes(16);
   const nonce = randomBytes(12);
   const json = Buffer.from(JSON.stringify(data));
@@ -29,8 +40,8 @@ async function encode(data: Snapshot, password: string) {
   const key = await keyFor(password,salt);
   try {
     const cipher = createCipheriv('aes-256-gcm',key,nonce);
-    cipher.setAAD(magic);
-    return Buffer.concat([magic,salt,nonce,cipher.update(compressed),cipher.final(),cipher.getAuthTag()]);
+    cipher.setAAD(header);
+    return Buffer.concat([header,salt,nonce,cipher.update(compressed),cipher.final(),cipher.getAuthTag()]);
   } finally { key.fill(0); }
 }
 
@@ -39,7 +50,7 @@ export async function readBackup(file: string, password: string): Promise<Snapsh
   let bytes: Buffer;
   try {
     const stat = await handle.stat();
-    if (!stat.isFile() || stat.size > maxFile || stat.size <= magic.length+44)
+    if (!stat.isFile() || stat.size > maxFile || stat.size <= magicV1.length+44)
       throw new Error('Invalid backup size.');
     bytes = Buffer.alloc(stat.size);
     let offset = 0;
@@ -49,16 +60,20 @@ export async function readBackup(file: string, password: string): Promise<Snapsh
       offset += bytesRead;
     }
   } finally { await handle.close(); }
-  if (!bytes.subarray(0,magic.length).equals(magic)) throw new Error('Unsupported Evolve backup.');
-  const payload = bytes.subarray(magic.length);
+  const isV2 = bytes.subarray(0, magicV2.length).equals(magicV2);
+  const isV1 = !isV2 && bytes.subarray(0, magicV1.length).equals(magicV1);
+  if (!isV1 && !isV2) throw new Error('Unsupported Evolve backup.');
+  const header = isV2 ? magicV2 : magicV1;
+  const payload = bytes.subarray(header.length);
   const key = await keyFor(password,payload.subarray(0,16));
   try {
     const decipher = createDecipheriv('aes-256-gcm',key,payload.subarray(16,28));
-    decipher.setAAD(magic);
+    decipher.setAAD(header);
     decipher.setAuthTag(payload.subarray(-16));
     const compressed = Buffer.concat([decipher.update(payload.subarray(28,-16)),decipher.final()]);
     const json = await promisify(gunzip)(compressed,{ maxOutputLength:MAX_PAYLOAD });
-    return snapshotSchema.parse(JSON.parse(json.toString('utf8')));
+    const parsed = JSON.parse(json.toString('utf8'));
+    return isV2 ? snapshotV2Schema.parse(parsed) : snapshotV1Schema.parse(parsed);
   } catch {
     throw new Error('Incorrect passphrase or damaged backup. No entries were changed.');
   } finally { key.fill(0); }
@@ -80,7 +95,11 @@ export async function saveBackup(store: EvolveStore, project: string, folder: st
       await handle.sync();
     } finally { await handle.close(); }
     const copy = await readBackup(temp,password);
-    if (copy.entries.length !== snapshot.entries.length) throw new Error('Backup validation failed.');
+    const expectedRevs = snapshot.version === 2 ? snapshot.skillRevisions.length : 0;
+    const copiedRevs = copy.version === 2 ? copy.skillRevisions.length : 0;
+    if (copy.entries.length !== snapshot.entries.length || copiedRevs !== expectedRevs) {
+      throw new Error('Backup validation failed.');
+    }
     store.settings(project); // The project might have been removed during encryption.
     await rename(temp,file);
   } catch (e) {

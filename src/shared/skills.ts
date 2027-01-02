@@ -1,4 +1,5 @@
 import type { KnowledgeEntry, KnowledgeInput } from './evolve';
+import type { VerificationState } from './forge';
 
 export type Verdict = 'helped' | 'missed';
 export interface SkillResult {
@@ -12,6 +13,13 @@ export interface SkillResult {
   helped: number;
   missed: number;
   verdict: Verdict | null;
+  version?: number;
+  verificationState?: VerificationState;
+  licenseKnown?: boolean;
+  limitation?: string;
+  hasPendingDraft?: boolean;
+  lintErrors?: number;
+  lintWarnings?: number;
 }
 export interface SkillQuery {
   text: string;
