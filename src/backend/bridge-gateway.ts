@@ -231,8 +231,8 @@ export class BridgeGateway {
           return;
         }
         const probes = await Promise.all(
-          PROVIDER_CATALOG.map(async (p) => {
-            const probe = await this.service.providers.testConnection(p.id);
+          PROVIDER_CATALOG.filter(p=>!this.service.db.availability.blocked(project?.id ?? '',p.id)).map(async (p) => {
+            const probe = await this.service.providers.testConnection(p.id,project?.id);
             return {
               id: p.id,
               name: p.name,
@@ -250,7 +250,7 @@ export class BridgeGateway {
         );
         this.sendJson(res, 200, {
           activeProject: project ? { id: project.id, name: project.name, workspacePath: project.workspacePath, operationMode: project.operationMode } : null,
-          configuredAgents: agents.filter((a) => a.enabled).map((a) => ({
+          configuredAgents: agents.filter((a) => a.enabled && !this.service.db.availability.blocked(a.projectId,a.providerId)).map((a) => ({
             name: a.name,
             providerId: a.providerId,
             model: a.model,
@@ -423,7 +423,7 @@ export class BridgeGateway {
             hasUnavailableUsage: usage.hasUnavailableUsage,
           },
           specialists: headState.specialists
-            .filter((a) => a.enabled)
+            .filter((a) => a.enabled && !this.service.db.availability.blocked(a.projectId,a.providerId))
             .map((a) => ({ id: a.id, name: a.name, providerId: a.providerId, model: a.model, role: a.role, tokenBudget: a.tokenBudget })),
           git: {
             isGitRepo: git.isGitRepo,
@@ -806,12 +806,14 @@ export class BridgeGateway {
   }
 
   private async pickProvider(
+    projectId:string,
     target: string | undefined,
     caller: string | undefined,
     mode: OperationMode,
     role: AgentRoleId | undefined,
     projectAgents: ReturnType<HelmService['db']['listAgents']>
   ): Promise<{ providerId: ProviderId; model: string; agentName: string }> {
+    if (target && target!=='auto') this.service.db.availability.require(projectId,target);
     const cleanTarget = (target || 'auto').trim().toLowerCase();
 
     // Exact provider ID match
@@ -850,7 +852,7 @@ export class BridgeGateway {
     });
 
     for (const pid of filtered) {
-      const probe = await this.service.providers.testConnection(pid);
+      const probe = await this.service.providers.testConnection(pid,projectId);
       if (probe.connected) {
         const configured = projectAgents.find((a) => a.enabled && a.providerId === pid);
         const roleMatch = role ? projectAgents.find((a) => a.enabled && a.providerId === pid && a.role === role) : null;
@@ -945,10 +947,11 @@ export class BridgeGateway {
     const role: AgentRoleId = route?.role ?? payload.role ?? 'reviewer';
     const picked = route
       ? { providerId: route.agent.providerId, model: route.model, agentName: route.agent.name }
-      : await this.pickProvider(payload.target, payload.caller, mode, role, projectAgents);
+      : await this.pickProvider(project.id,payload.target, payload.caller, mode, role, projectAgents);
     if (!route && picked.providerId === 'relay' && payload.model) {
       throw new Error('Pinning a relay model requires a Local Relay project.');
     }
+    this.service.db.availability.require(project.id,picked.providerId);
     const model = picked.providerId === 'relay' ? picked.model : payload.model?.trim() || picked.model;
     const historyModel = route ? route.worker.host + ':' + model : model;
 
@@ -1031,7 +1034,7 @@ export class BridgeGateway {
     ].join('\n\n');
 
     const adapter = this.service.providers.get(picked.providerId);
-    const creds = this.service.providers.getCredentials(picked.providerId);
+    const creds = this.service.providers.getCredentials(picked.providerId,project.id);
     if (creds.apiKey) this.service.security.registerSecret(creds.apiKey);
 
     const controller = new AbortController();

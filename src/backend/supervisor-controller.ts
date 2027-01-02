@@ -777,7 +777,7 @@ export class SupervisorController {
       throw new Error(`Budget guard blocked Supervisor call: ${reserve.reason}`);
     }
 
-    const creds = this.providers.getCredentials(agent.providerId);
+    const creds = this.providers.getCredentials(agent.providerId,agent.projectId);
     if (creds.apiKey) this.security.registerSecret(creds.apiKey);
     const adapter = this.providers.get(agent.providerId);
     const controller = new AbortController();

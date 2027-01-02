@@ -91,6 +91,8 @@ export interface SaveMemoryInput {
 }
 
 export interface HelmAPI extends EvolveAPI {
+  availability(id:string): Promise<import('./availability').Availability[]>;
+  setAvailability(id:string,scope:import('./availability').AvailabilityScope,target:string,off:boolean): Promise<import('./availability').Availability[]>;
   codeMap(projectId: string): Promise<CodeMap>;
   localUsage(host: UsageHost): Promise<LocalUsage>;
   summarizeLog(input: string): Promise<LogPreview>;
@@ -157,7 +159,7 @@ export interface HelmAPI extends EvolveAPI {
   listCredentialStatuses(): Promise<ProviderCredentialStatus[]>;
   saveProviderConfig(input: SaveProviderConfigInput): Promise<ProviderCredentialStatus>;
   revokeProviderCredential(providerId: ProviderId): Promise<ProviderCredentialStatus>;
-  testProviderConnection(providerId: ProviderId): Promise<ProviderConnectionResult>;
+  testProviderConnection(providerId: ProviderId,projectId?:string): Promise<ProviderConnectionResult>;
   listAuditLogs(projectId?: string): Promise<AuditLogEntry[]>;
 
   // Real-time event subscriptions

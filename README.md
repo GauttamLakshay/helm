@@ -317,3 +317,11 @@ tests/                   # Automated unit & end-to-end integration tests (Vitest
 - **Local endpoint connection refused**: Confirm your local server (Ollama, LM Studio, vLLM) is listening and includes `/v1` in the Base URL (e.g., `http://127.0.0.1:11434/v1`).
 - **Electron SQLite warning**: Node.js prints an `ExperimentalWarning: SQLite` notice once on stderr; SQLite persistence via `node:sqlite` (`DatabaseSync`) runs cleanly with WAL mode and requires no C++ compiler toolchain on Windows.
 - **Rebuilding after native or SDK updates**: Run `npm run build` before `npm start` or `npm run dist:win`.
+
+## AI access
+
+Open **Team → AI access** to turn an assistant off for this project or all projects. Global Off wins and preserves any earlier project setting. Turning a provider back on does not grant credentials, change approval rules or restart cancelled tasks. Reserve remains a preference for automatic selection. Off also blocks explicitly named requests.
+
+When restrictions are active, only identified relay workers can receive file requests. A channel with no eligible identified worker can still accept a manual reply inside Helm. Helm requests cancellation of affected work, but independent tools may already have used quota or continue running. Keep custom worker host labels accurate.
+
+For the product roadmap and next development tasks, read [the development handover](docs/HANDOVER.md).

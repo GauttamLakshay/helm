@@ -164,6 +164,18 @@ export class HelmService {
     return this.vault.encryptionBackend;
   }
 
+  availability(projectId:string) {
+    return this.db.availability.list(projectId, this.relay.knownWorkers(projectId).map(w=>w.host));
+  }
+
+  setAvailability(projectId:string, scope:import('../shared/availability').AvailabilityScope, target:string, off:boolean) {
+    this.db.availability.set(projectId,scope,target,off);
+    if (off) this.providers.revokeBlocked();
+    this.relay.onChange();
+    this.bus.emitStateChanged(projectId);
+    return this.availability(projectId);
+  }
+
   listProjects(): ProjectRecord[] {
     return this.db.listProjects();
   }
@@ -879,10 +891,10 @@ export class HelmService {
     return status;
   }
 
-  async testProviderConnection(providerId: ProviderId): Promise<ProviderConnectionResult> {
-    const creds = this.providers.getCredentials(providerId);
+  async testProviderConnection(providerId: ProviderId, project = ''): Promise<ProviderConnectionResult> {
+    const creds = this.providers.getCredentials(providerId,project);
     if (creds.apiKey) this.security.registerSecret(creds.apiKey);
-    const res = await this.providers.testConnection(providerId);
+    const res = await this.providers.testConnection(providerId,project);
     this.db.insertAudit({
       projectId: null,
       actor: 'system',

@@ -62,7 +62,7 @@ export class BenchmarkLab {
     const mockAdapter = this.providers.get('mock');
     const leadAgent = params.agents.find((a) => a.enabled) ?? makeFallbackMockAgent(params.projectId);
     const runAgent = params.simulated ? makeFallbackMockAgent(params.projectId) : leadAgent;
-    const creds = this.providers.getCredentials(runAgent.providerId);
+    const creds = this.providers.getCredentials(runAgent.providerId,params.projectId);
 
     const execCall = async (systemPrompt: string, userPrompt: string, filesList: string[]) => {
       const adapter = params.simulated ? mockAdapter : this.providers.get(runAgent.providerId);

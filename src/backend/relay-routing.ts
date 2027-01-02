@@ -51,7 +51,8 @@ export function selectWorker(db: HelmDB, workers: RelayWorker[], agents: AgentCo
   const candidates = workers.flatMap(worker => {
     if (namedHost && worker.host !== target) return [];
     if (normalize(worker.host) === caller || (!namedHost && worker.policy === 'reserve')) return [];
-    const channelAgents = agents.filter(a => a.enabled && a.providerId === 'relay' && a.model === worker.channel &&
+    const channelAgents = agents.filter(a => !db.availability.blocked(a.projectId,worker.host) &&
+      !db.availability.blocked(a.projectId,'relay') && a.enabled && a.providerId === 'relay' && a.model === worker.channel &&
       (auto || target === worker.host || target === worker.channel || target === a.name.toLowerCase() || target === a.id.toLowerCase()));
     const agent = channelAgents.find(a => a.role === role) ?? channelAgents[0];
     if (!agent) return [];

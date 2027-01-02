@@ -10,6 +10,15 @@ import { OpenAiApiAdapter } from './openai-api';
 import type { ProviderAdapter, ProviderCredentials } from './types';
 
 export class ProviderRegistry {
+  private readonly controllers = new Map<import('./types').ProviderRunRequest,AbortController>();
+
+  revokeBlocked() {
+    for (const [req,controller] of this.controllers) {
+      if (this.relay.access.blocked(req.agent.projectId,req.agent.providerId)) controller.abort(new Error('Assistant turned off.'));
+    }
+    this.relay.revokeBlocked();
+  }
+
   private readonly running = new Set<import('./types').ProviderRunRequest>();
 
   activity(projectId: string): import('../../shared/types').AgentActivity[] {
@@ -41,10 +50,20 @@ export class ProviderRegistry {
     for (const adapter of this.adapters.values()) {
       const run = adapter.run.bind(adapter);
       adapter.run = async req => {
+        this.relay.access.require(req.agent.projectId,adapter.id);
+        const controller = new AbortController();
+        this.controllers.set(req,controller);
+        const signal = AbortSignal.any([req.signal,controller.signal]);
         this.running.add(req);
         this.relay.onChange();
-        try { return await run(req); }
-        finally { this.running.delete(req); this.relay.onChange(); }
+        try {
+          signal.throwIfAborted();
+          const result = await run({...req,signal});
+          signal.throwIfAborted();
+          this.relay.access.require(req.agent.projectId,adapter.id);
+          return result;
+        }
+        finally { this.controllers.delete(req); this.running.delete(req); this.relay.onChange(); }
       };
     }
   }
@@ -55,13 +74,19 @@ export class ProviderRegistry {
     return adapter;
   }
 
-  getCredentials(providerId: ProviderId): ProviderCredentials {
+  getCredentials(providerId: ProviderId, project = ''): ProviderCredentials {
+    if (this.relay.access.blocked(project,providerId)) return {};
     return providerId === 'relay' ? {} : this.credentialLookup(providerId);
   }
 
-  async testConnection(providerId: ProviderId): Promise<ProviderConnectionResult> {
+  async testConnection(providerId: ProviderId, project = ''): Promise<ProviderConnectionResult> {
+    if (this.relay.access.blocked(project,providerId)) return {
+      providerId, connected:false, status:'unavailable', message:'Assistant turned off in Team → AI access.',
+      authMethod:'Off',discoveredModels:[],supportsUsage:false,supportsCost:false,supportsResume:false,
+      supportsCaching:false,latencyMs:0,
+    };
     const adapter = this.get(providerId);
-    return adapter.testConnection(this.getCredentials(providerId));
+    return adapter.testConnection(this.getCredentials(providerId,project));
   }
 
   async shutdown(): Promise<void> {

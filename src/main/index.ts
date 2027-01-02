@@ -106,6 +106,11 @@ function createMainWindow(): BrowserWindow {
 }
 
 function registerIpc(svc: HelmService, dataDir: string): void {
+  ipcMain.handle('helm:availability', (_e,id:string) => svc.availability(id));
+  ipcMain.handle('helm:setAvailability', (event,id:string,scope:import('../shared/availability').AvailabilityScope,target:string,off:boolean) => {
+    if (event.sender !== mainWindow?.webContents) throw new Error('Change availability in Helm desktop.');
+    return svc.setAvailability(id,scope,target,off);
+  });
   registerEvolve(svc.db.evolve, () => mainWindow);
   svc.relay.onChange = () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('helm:relayChanged');
@@ -409,8 +414,8 @@ function registerIpc(svc: HelmService, dataDir: string): void {
   ipcMain.handle('helm:revokeProviderCredential', (_e, providerId: ProviderId) =>
     svc.revokeProviderCredential(providerId)
   );
-  ipcMain.handle('helm:testProviderConnection', (_e, providerId: ProviderId) =>
-    svc.testProviderConnection(providerId)
+  ipcMain.handle('helm:testProviderConnection', (_e, providerId: ProviderId,projectId?:string) =>
+    svc.testProviderConnection(providerId,projectId)
   );
   ipcMain.handle('helm:listAuditLogs', (_e, projectId?: string) => svc.listAuditLogs(projectId));
 

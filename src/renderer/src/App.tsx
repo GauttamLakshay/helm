@@ -1,3 +1,4 @@
+import { AssistantAccess } from './components/AssistantAccess';
 import { EvolvePanel } from './components/EvolvePanel';
 import { BuildPanel } from './components/BuildPanel';
 import { Toolbox } from './components/Toolbox';
@@ -100,7 +101,7 @@ export const App: React.FC = () => {
     // Only probe legacy providers on startup for an existing non-relay workspace.
     if (list.length && !list[0].relayOnly) void Promise.all(
       (['codex', 'claude-agent', 'antigravity', 'mock'] as ProviderId[]).map((pid) =>
-        api.testProviderConnection(pid).then((r) => [pid, r.status] as const).catch(() => [pid, 'unavailable'] as const)
+        api.testProviderConnection(pid,list[0].id).then((r) => [pid, r.status] as const).catch(() => [pid, 'unavailable'] as const)
       )
     ).then((pairs) => setProviderStatuses(Object.fromEntries(pairs)));
     if (list.length > 0 && !activeProjectId) {
@@ -384,7 +385,7 @@ export const App: React.FC = () => {
                   onSaveConfig={handleSaveProvider}
                   onRevoke={handleRevokeProvider}
                   onTest={async (pid) => {
-                    const res = await getBridgeAPI().testProviderConnection(pid);
+                    const res = await getBridgeAPI().testProviderConnection(pid,projectState?.project.id);
                     setProviderStatuses((prev) => ({ ...prev, [pid]: res.status }));
                     return res;
                   }}
@@ -566,6 +567,7 @@ export const App: React.FC = () => {
               await loadProjectState(projectState.project.id);
             }}
           >
+            <AssistantAccess key={"access-"+projectState.project.id} projectId={projectState.project.id}/>
             <AgentsCorner key={projectState.project.id} projectId={projectState.project.id} agents={projectState.agents}
               tasks={projectState.tasks} native={nativeTasks}/>
           </AgentConfigDrawer>

@@ -111,7 +111,7 @@ export class OrchestrationEngine {
     const project = this.db.getProject(input.projectId);
     if (!project) throw new Error(`Project not found: ${input.projectId}`);
 
-    const allAgents = this.db.listAgents(project.id).filter((a) => a.enabled);
+    const allAgents = this.db.listAgents(project.id).filter((a) => a.enabled && !this.db.availability.blocked(project.id,a.providerId));
     const selectedAgents = input.agentIds?.length
       ? allAgents.filter((a) => input.agentIds!.includes(a.id))
       : allAgents;
@@ -737,7 +737,7 @@ export class OrchestrationEngine {
     this.notifyState(project.id);
 
     const adapter = this.providers.get(agent.providerId);
-    const credentials = this.providers.getCredentials(agent.providerId);
+    const credentials = this.providers.getCredentials(agent.providerId,agent.projectId);
     if (credentials.apiKey) this.security.registerSecret(credentials.apiKey);
 
     let streamedBuffer = '';

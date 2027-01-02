@@ -359,7 +359,8 @@ export class HeadController {
 
     const headAgent = this.resolveHeadAgent(project.id);
     const allAgents = this.db.listAgents(project.id);
-    const specialists = allAgents.filter((a) => a.id !== headAgent.id && a.enabled);
+    this.db.availability.require(project.id,headAgent.providerId);
+    const specialists = allAgents.filter((a) => a.id !== headAgent.id && a.enabled && !this.db.availability.blocked(project.id,a.providerId));
 
     const session: HeadSessionRecord = input.sessionId
       ? (this.db.getHeadSession(input.sessionId) ?? this.db.getOrCreateActiveHeadSession(project.id, headAgent.id))
@@ -1100,7 +1101,7 @@ export class HeadController {
       throw new Error(`Budget guard blocked ${args.agent.name}: ${reserve.reason}`);
     }
 
-    const creds = this.providers.getCredentials(args.agent.providerId);
+    const creds = this.providers.getCredentials(args.agent.providerId,args.projectId);
     if (creds.apiKey) this.security.registerSecret(creds.apiKey);
 
     const adapter = this.providers.get(args.agent.providerId);

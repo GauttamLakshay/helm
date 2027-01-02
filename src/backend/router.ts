@@ -11,6 +11,7 @@ import type {
 import { ROLE_BY_ID } from '../shared/roles';
 
 export interface RoutingStore {
+  availability?: { blocked(project:string, target:string):boolean };
   getRoutingStat(providerId: ProviderId, model: string, category: TaskCategory): RoutingStatRecord | null;
   upsertRoutingStat(stat: RoutingStatRecord): void;
   listRoutingStats(): RoutingStatRecord[];
@@ -42,7 +43,7 @@ export class AdaptiveModelRouter {
   ): Array<{ agent: AgentConfig; score: number; empiricalSamples: number; reason: string }> {
     const capKey = CATEGORY_TO_CAP[category];
     return agents
-      .filter((a) => a.enabled)
+      .filter((a) => a.enabled && !this.store.availability?.blocked(a.projectId,a.providerId))
       .map((agent) => {
         const capScore = (ROLE_BY_ID[agent.role]?.capabilityWeights[capKey] ?? 5) * 6; // 0..60
         const stat = this.store.getRoutingStat(agent.providerId, agent.model, category);

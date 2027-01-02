@@ -1,3 +1,4 @@
+import { AvailabilityStore } from './availability';
 import { EvolveStore } from './evolve';
 import { canvasBoard, type CanvasBoard } from '../shared/canvas';
 import { DatabaseSync } from 'node:sqlite';
@@ -64,6 +65,7 @@ export function newId(prefix: string): string {
 export class HelmDB {
   private readonly db: DatabaseSync;
   public readonly dbPath: string;
+  readonly availability: AvailabilityStore;
   readonly evolve: EvolveStore;
 
   constructor(dbPath: string) {
@@ -75,6 +77,7 @@ export class HelmDB {
     this.db.exec('PRAGMA journal_mode = WAL;');
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.migrate();
+    this.availability = new AvailabilityStore(this.db);
     this.evolve = new EvolveStore(this.db);
   }
 
@@ -2406,6 +2409,7 @@ export class HelmDB {
     allowWrite?: boolean;
     allowedFiles?: string[];
   }): NativeQueueTask {
+    this.availability.require(input.projectId,input.toAgent);
     const id = newId('ntask');
     const ts = nowIso();
     this.db
@@ -2470,6 +2474,8 @@ export class HelmDB {
   acceptNativeTask(taskId: string, sessionId: string): NativeQueueTask {
     const current = this.getNativeTask(taskId);
     if (!current) throw new Error(`Native task not found: ${taskId}`);
+    if (current.status === 'cancelled') throw new Error('Native task cancelled.');
+    this.availability.require(current.projectId,current.toAgent);
     if (current.status !== 'pending' && current.status !== 'accepted') {
       throw new Error(`Cannot accept task in status "${current.status}"`);
     }
@@ -2506,7 +2512,7 @@ export class HelmDB {
               .all(target)
       ) as Array<Record<string, unknown>>;
 
-      const picked = rows.find((r) => !excludeSet.has(String(r.id)));
+      const picked = rows.find((r) => !excludeSet.has(String(r.id)) && !this.availability.blocked(String(r.project_id),target));
       if (!picked) {
         this.db.exec('COMMIT;');
         return null;
@@ -2532,6 +2538,8 @@ export class HelmDB {
   updateNativeTaskProgress(taskId: string, note: string): NativeQueueTask {
     const current = this.getNativeTask(taskId);
     if (!current) throw new Error(`Native task not found: ${taskId}`);
+    if (current.status === 'cancelled') throw new Error('Native task cancelled.');
+    this.availability.require(current.projectId,current.toAgent);
     const ts = nowIso();
     this.db
       .prepare("UPDATE native_tasks SET status = 'in_progress', progress_note = ?, updated_at = ? WHERE id = ?")
@@ -2553,6 +2561,8 @@ export class HelmDB {
   ): NativeQueueTask {
     const current = this.getNativeTask(taskId);
     if (!current) throw new Error(`Native task not found: ${taskId}`);
+    if (current.status === 'cancelled') throw new Error('Native task cancelled.');
+    this.availability.require(current.projectId,current.toAgent);
     const ts = nowIso();
     const status = payload.status ?? 'completed';
     this.db

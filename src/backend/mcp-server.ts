@@ -459,12 +459,14 @@ async function standaloneDelegate(
     return toolErr(`Hardening guard blocked destructive delegation: ${risk.reasons.join(', ')}.`);
   }
 
-  if (ensureProject(svc).relayOnly) return toolErr('Local Relay requires Helm Desktop. No provider fallback.');
+  const accessProject = ensureProject(svc);
+  if (accessProject.relayOnly) return toolErr('Local Relay requires Helm Desktop. No provider fallback.');
   const rawTarget = String(args.target ?? 'auto').toLowerCase();
   const mode = (String(args.mode ?? 'balanced') as OperationMode);
   const role = (String(args.role ?? 'reviewer') as AgentRoleId);
   let providerId: ProviderId | null = null;
 
+  if (svc.db.availability.blocked(accessProject.id,rawTarget)) return toolErr('Selected assistant is off.');
   const exact = PROVIDER_CATALOG.find((p) => p.id === rawTarget);
   if (exact) {
     providerId = exact.id;
@@ -477,7 +479,7 @@ async function standaloneDelegate(
       if (CALLER_NAME.includes('codex') && candidate === 'codex') continue;
       if (CALLER_NAME.includes('claude') && (candidate === 'claude-agent' || candidate === 'claude-api')) continue;
       if (CALLER_NAME.includes('antigravity') && candidate === 'antigravity') continue;
-      const probe = await svc.providers.testConnection(candidate);
+      const probe = await svc.providers.testConnection(candidate,accessProject.id);
       if (probe.connected) {
         providerId = candidate;
         break;
@@ -492,7 +494,7 @@ async function standaloneDelegate(
   }
 
   if (providerId !== 'mock') {
-    const probe = await svc.providers.testConnection(providerId);
+    const probe = await svc.providers.testConnection(providerId,accessProject.id);
     if (!probe.connected) {
       return toolErr(`${providerId} is ${probe.status}: ${probe.message}`);
     }
@@ -594,7 +596,7 @@ async function standaloneDelegate(
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), CALL_TIMEOUT_MS);
   try {
-    const creds = svc.providers.getCredentials(providerId);
+    const creds = svc.providers.getCredentials(providerId,project.id);
     if (creds.apiKey) svc.security.registerSecret(creds.apiKey);
     const result = await svc.providers.get(providerId).run({
       runId: 'mcp',
@@ -822,7 +824,9 @@ async function main(): Promise<void> {
             }
             if (!result) {
               const catalog = ensureProject(svc).relayOnly ? PROVIDER_CATALOG.filter(p => p.id === 'relay') : PROVIDER_CATALOG;
-              const probes = await Promise.all(catalog.map((p) => svc.providers.testConnection(p.id)));
+              const projectId = ensureProject(svc).id;
+              const probes = await Promise.all(catalog.filter(p=>!svc.db.availability.blocked(projectId,p.id))
+                .map((p) => svc.providers.testConnection(p.id,projectId)));
               result = toolOk(
                 JSON.stringify(
                   {

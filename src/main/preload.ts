@@ -3,6 +3,8 @@ import type { HelmAPI } from '../shared/ipc';
 import type { TimelineEvent } from '../shared/types';
 
 const api: HelmAPI = {
+  availability: id => ipcRenderer.invoke('helm:availability',id),
+  setAvailability: (id,scope,target,off) => ipcRenderer.invoke('helm:setAvailability',id,scope,target,off),
   library: (id,query,offset) => ipcRenderer.invoke('helm:library',id,query,offset),
   saveKnowledge: (id,entry,key) => ipcRenderer.invoke('helm:saveKnowledge',id,entry,key),
   removeKnowledge: (id,key) => ipcRenderer.invoke('helm:removeKnowledge',id,key),
@@ -65,7 +67,7 @@ const api: HelmAPI = {
   listCredentialStatuses: () => ipcRenderer.invoke('helm:listCredentialStatuses'),
   saveProviderConfig: (input) => ipcRenderer.invoke('helm:saveProviderConfig', input),
   revokeProviderCredential: (providerId) => ipcRenderer.invoke('helm:revokeProviderCredential', providerId),
-  testProviderConnection: (providerId) => ipcRenderer.invoke('helm:testProviderConnection', providerId),
+  testProviderConnection: (providerId,id) => ipcRenderer.invoke('helm:testProviderConnection', providerId,id),
   listAuditLogs: (projectId) => ipcRenderer.invoke('helm:listAuditLogs', projectId),
 
   onEvent: (listener) => {

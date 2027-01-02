@@ -46,7 +46,23 @@ export class LocalRelay implements ProviderAdapter {
     return folder;
   }
 
+  get access() { return this.db.availability; }
+
+  revokeBlocked() {
+    for (const { projectId,job } of [...this.pending.values(), ...this.launching.values()]) {
+      if (this.access.blocked(projectId,'relay') ||
+          (job.route ? this.access.blocked(projectId,job.route.host) : this.access.restricted(projectId))) {
+        this.reply(projectId,job.id,null);
+      }
+    }
+  }
+
   workers(projectId: string): RelayWorker[] {
+    if (this.access.blocked(projectId,'relay')) return [];
+    return this.knownWorkers(projectId).filter(w=>!this.access.blocked(projectId,w.host));
+  }
+
+  knownWorkers(projectId: string): RelayWorker[] {
     const settings = this.db.launchSettings(projectId);
     if (settings.access === 'off') return [];
     const profiles = settings.profiles.map((p): RelayWorker => ({
@@ -88,12 +104,20 @@ export class LocalRelay implements ProviderAdapter {
   async run(req: ProviderRunRequest): Promise<ProviderRunResult> {
     req.signal.throwIfAborted();
     const { projectId } = req.agent;
+    this.access.require(projectId,'relay');
     const { access, profiles } = this.db.launchSettings(projectId);
     if (access === 'off') throw new Error('Local Relay is disabled for this project.');
     let route: RelayRoute | undefined = req.relayRoute;
     const profile = route ? profiles.find(p => p.id === route!.workerId)
       : profiles.find(p => p.channel === req.agent.model && p.policy !== 'reserve');
     if (!route && profile) route = { workerId: profile.id, host: profile.host, channel: profile.channel, model: profile.models[0] };
+    if (route) this.access.require(projectId,route.host);
+    // A channel-only request on disk could be picked up by any unregistered program.
+    // With restrictions, pin a known worker or keep a manual reply in memory.
+    if (!route && this.access.restricted(projectId)) {
+      const worker = this.workers(projectId).find(w=>w.channel===req.agent.model && w.policy!=='reserve');
+      if (worker) route = {workerId:worker.id,host:worker.host,channel:worker.channel,model:worker.models[0]};
+    }
     const channel = route?.channel ?? req.agent.model;
     if (route && !this.workers(projectId).some(w => w.id === route.workerId && w.channel === channel &&
         w.host === route.host && w.models.includes(route.model))) throw new Error('Assigned worker is no longer available.');
@@ -118,6 +142,8 @@ export class LocalRelay implements ProviderAdapter {
           this.onChange();
         }
         signal.throwIfAborted();
+        this.access.require(projectId,'relay');
+        if (route) this.access.require(projectId,route.host);
         const current = this.db.launchSettings(projectId);
         if (current.access === 'off') throw new Error('Project access revoked.');
         if (profile && route) {
@@ -141,8 +167,11 @@ export class LocalRelay implements ProviderAdapter {
     const remove = (file: string) => {
       try { fs.unlinkSync(file); } catch { /* Missing or still locked by another process. */ }
     };
-    fs.writeFileSync(input + '.tmp', JSON.stringify(job), { flag: 'wx', mode: 0o600 });
-    try { fs.renameSync(input + '.tmp', input); } finally { remove(input + '.tmp'); }
+    const manualOnly = !route && this.access.restricted(projectId);
+    if (!manualOnly) {
+      fs.writeFileSync(input + '.tmp', JSON.stringify(job), { flag: 'wx', mode: 0o600 });
+      try { fs.renameSync(input + '.tmp', input); } finally { remove(input + '.tmp'); }
+    }
 
     return new Promise<ProviderRunResult>((resolve, reject) => {
       let workerHost: string | undefined;
@@ -165,6 +194,7 @@ export class LocalRelay implements ProviderAdapter {
       };
       const timer = setInterval(() => {
         if (Date.now() >= job.expiresAt) return finish(null, 'Local Relay timed out.');
+        if (manualOnly) return;
         try {
           const stat = fs.lstatSync(output, { throwIfNoEntry: false });
           if (!stat) {
