@@ -15,6 +15,13 @@ Click the project name to switch projects. **Team** opens Agents Corner and assi
 
 Open **More → Evolve** in a project. Choose **New entry** to save a note, source, skill or experiment. You can start from a copy of a project memory. Search by words or type, then open an entry to change or delete it. Helm stores text locally in project-specific SQLite tables in `helm.db`. No AI runs, no URLs are fetched and entries are never automatically included in prompts. Keep secrets out of entries. Removing a project also removes its library and schedule.
 
+**Review work** shows recent builds and finished workflows. You can also open a specific build from **Build → Checks → Review in Evolve**. Compare recorded checks with what you tried yourself. Write what worked or what you would change, choose whether to include the evidence, then review and save the note.
+
+- Open **Build options → Past lessons** to see up to three recent reviews for this project and app type. Keep the generated Source field intact for matching. Your prompt stays unchanged.
+- In **Build → Design → My style**, save one look for this device. Try it in another project and save a version if you like it. You can replace or forget the look. It excludes the app name and content and stays outside project backups.
+
+**Hand off** prepares a short prompt to paste into another AI session. Describe the next task, select up to five library entries and optionally include the current Git branch and commit. Review every line before you copy. Helm shortens long entries and filters some common secrets, but the filter can miss sensitive text. Give the next session access to the correct checkout separately. Helm sends nothing automatically.
+
 **Backups** covers this project's Evolve entries and project name only. Back up your workspace, app records and other Helm data separately.
 
 1. **Back up now** creates a new compressed, encrypted `.helmevolve` file in a folder you choose. Use an external disk or a synced folder such as Google Drive for desktop. Keep the live database outside sync. Store your passphrase separately. Helm cannot recover a forgotten passphrase.

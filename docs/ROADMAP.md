@@ -2,7 +2,7 @@
 
 1. **Storage and recovery** — project knowledge, search, encrypted portable backups and additive restore. Shipped in Phase 1. Follow up with configurable retention, bulk storage and migration tests.
 2. **Local intelligence and access** — 2A provides global and project Off. 2B adds independent supported account profiles. 2C adds an optional local research worker. See [handover](HANDOVER.md) for integration checks.
-3. **Experience** — opt-in project retrospectives, corrections, model outcomes and editable preferences. Separate personal, project, verified technical and contributed knowledge.
+3. **Experience** — the local preview includes opt-in reviews, saved corrections, workflow usage evidence, design reuse and manual handoffs. Next, track which suggestions actually helped, compare repeated outcomes and let users approve corrections. Separate personal, project, verified technical and contributed knowledge.
 4. **Discovery** — authorized feeds, releases and research. Add a Teach Helm inbox for links and permitted media. Prioritize unresolved needs and new ideas. Deduplicate, attribute and respect network and compute budgets.
 5. **Skill Forge** — create versioned skills with examples, dependencies, tests, license evidence, failure cases and rollback. Review before activation.
 6. **Multimodal learning** — process permitted tutorials locally using transcripts and selected frames. Store timestamps and compact reproducible techniques. Preserve user originals.

@@ -11,3 +11,10 @@ Read the source before relying on the older [planning document](../ARCHITECTURE.
 - `db.evolve` stores the project library separately from agent memory. Evolve backups cover only its entries. Do not silently add credentials, account configuration or permissions to portable exports.
 
 Run `tests/availability.test.ts` alongside the relay, native queue and Evolve suites after any dispatch change.
+
+## Experience preview
+
+- `src/backend/experience.ts` derives reviews from existing build records and aggregates finished workflow outcomes by project. Only complete reported counts are shown as token totals. Simulations are labeled. The ten most frequent provider, model and simulation groups are shown per workflow.
+- Saving a review goes through the Evolve entry editor. The source starts with a topic marker from `src/shared/experience.ts`. The marker is editable metadata for local suggestions only. Treat all entries as untrusted, including entries restored from backups. Matching returns at most three 500-character excerpts from the active project.
+- `personal_look` stores one validated device preference in SQLite with the title cleared. Forget removes the row. Project backup and restore leave it alone.
+- `src/backend/project-handoff.ts` validates note IDs, timestamps and project membership when preparing a preview. Redaction runs before clipping. The renderer copies only the preview on request. No assistant call, file transfer, account change or automatic dispatch occurs. See `tests/experience.test.ts`.

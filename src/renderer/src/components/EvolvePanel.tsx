@@ -1,6 +1,8 @@
+import { ProjectHandoff } from './ProjectHandoff';
+import { ProjectReviewPanel } from './ProjectReview';
 import { useEffect, useState } from 'react';
 import {
-  Archive, ArrowLeft, ArrowRight, BookOpen, Check, ChevronRight, FileText,
+  Archive, ArrowLeft, ClipboardCheck, Copy, ArrowRight, BookOpen, Check, ChevronRight, FileText,
   FlaskConical, HardDrive, Layers, Link2, LockKeyhole, Plus, Search, Trash2,
 } from 'lucide-react';
 import { knowledgeKinds, type BackupAction, type KnowledgeInput, type LibraryPage } from '@shared/evolve';
@@ -14,13 +16,14 @@ const blank: KnowledgeInput = { title:'', body:'', kind:'Note', source:'' };
 const bytes = (value:number) => value >= 1048576 ? (value/1048576).toFixed(1)+' MiB'
   : value >= 1024 ? (value/1024).toFixed(1)+' KiB' : value+' B';
 
-export function EvolvePanel({id, memory}: {id:string; memory:MemoryEntry[]}) {
+export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry[]; review?:string}) {
   const api = getBridgeAPI();
   const [page,setPage] = useState<LibraryPage>();
   const [query,setQuery] = useState('');
   const [offset,setOffset] = useState(0);
   const [refresh,reload] = useState(0);
-  const [view,show] = useState<'list'|'editor'|'backup'>('list');
+  const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'>(review?'review':'list');
+  const [initial,setInitial]=useState(review);
   const [editing,edit] = useState<string>();
   const [note,setNote] = useState(blank);
   const [confirmDelete,setConfirmDelete] = useState(false);
@@ -73,10 +76,12 @@ export function EvolvePanel({id, memory}: {id:string; memory:MemoryEntry[]}) {
     <div className="ev-head">
       <div>
         {view !== 'list' && <button disabled={busy} className="ev-back" onClick={back}><ArrowLeft size={14}/> Evolve</button>}
-        <h1>{view==='list'?'Evolve':view==='backup'?'Backups':editing?'Edit entry':'New entry'}</h1>
+        <h1>{view==='list'?'Evolve':view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
         {view==='list' && <p>Keep the ideas, sources and techniques that worked in this project.</p>}
       </div>
       {view==='list' && <div className="ev-buttons">
+        <button className="btn" onClick={()=>{clear();setInitial(undefined);show('review');}}><ClipboardCheck size={15}/> Review work</button>
+        <button className="btn" onClick={()=>{clear();show('handoff');}}><Copy size={15}/> Hand off</button>
         <button className="btn" onClick={()=>{clear();setMode('save');show('backup');}}><Archive size={15}/> Backups</button>
         <button className="btn btn-primary" onClick={()=>openEditor()}><Plus size={15}/> New entry</button>
       </div>}
@@ -84,6 +89,8 @@ export function EvolvePanel({id, memory}: {id:string; memory:MemoryEntry[]}) {
     {error && <div className="ev-status" role="alert">{error}</div>}
     {message && <div className="ev-status" role="status"><Check size={16}/>{message}</div>}
     {page?.backupError && <div className="ev-status" role="alert">{page.backupError}</div>}
+    {view==='handoff' && <ProjectHandoff id={id}/>}
+    {view==='review' && <ProjectReviewPanel id={id} initial={initial} preview={openEditor}/>}
     {view==='list' && <>
       <label className="ev-search"><Search size={17}/><input type="search" maxLength={256} aria-label="Search knowledge"
         placeholder="Search this library" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0);}}/></label>
@@ -120,7 +127,7 @@ export function EvolvePanel({id, memory}: {id:string; memory:MemoryEntry[]}) {
         setQuery(''); setOffset(0); back(); notify('Entry saved on this device.');
       });
     }}>
-      {!editing && !!memory.length && <label>Start from project memory
+      {!editing && !note.source.startsWith('Evolve review · ') && !!memory.length && <label>Start from project memory
         <select className="select" value="" onChange={e=>{
           const item=memory.find(m=>m.id===e.target.value);
           if (item) setNote({...blank,title:item.title,body:item.content,source:'Project memory · '+item.category});

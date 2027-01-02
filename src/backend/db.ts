@@ -1,3 +1,4 @@
+import { ExperienceStore } from './experience';
 import { AvailabilityStore } from './availability';
 import { EvolveStore } from './evolve';
 import { canvasBoard, type CanvasBoard } from '../shared/canvas';
@@ -66,6 +67,7 @@ export class HelmDB {
   private readonly db: DatabaseSync;
   public readonly dbPath: string;
   readonly availability: AvailabilityStore;
+  readonly experience: ExperienceStore;
   readonly evolve: EvolveStore;
 
   constructor(dbPath: string) {
@@ -78,6 +80,7 @@ export class HelmDB {
     this.db.exec('PRAGMA foreign_keys = ON;');
     this.migrate();
     this.availability = new AvailabilityStore(this.db);
+    this.experience = new ExperienceStore(this.db);
     this.evolve = new EvolveStore(this.db);
   }
 

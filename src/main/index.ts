@@ -1,3 +1,4 @@
+import { prepareHandoff } from '../backend/project-handoff';
 import { registerEvolve } from './evolve';
 import type { Appearance, BuildTarget } from '../shared/build';
 import { styleApp } from '../backend/build-design';
@@ -110,6 +111,18 @@ function registerIpc(svc: HelmService, dataDir: string): void {
   ipcMain.handle('helm:setAvailability', (event,id:string,scope:import('../shared/availability').AvailabilityScope,target:string,off:boolean) => {
     if (event.sender !== mainWindow?.webContents) throw new Error('Change availability in Helm desktop.');
     return svc.setAvailability(id,scope,target,off);
+  });
+  ipcMain.handle('helm:prepareHandoff', (event,id:string,request:unknown)=>{
+    if (event.sender !== mainWindow?.webContents) throw new Error('Use Helm desktop to prepare a handoff.');
+    return prepareHandoff(svc.db,svc.security,id,request,project=>svc.getGitStatus(project));
+  });
+  const experience = svc.db.experience;
+  ipcMain.handle('helm:projectReviews', (_e,id:string)=>experience.reviews(svc.db,id));
+  ipcMain.handle('helm:projectLessons', (_e,id:string,topic:import('../shared/build').Recipe|'custom')=>experience.lessons(id,topic));
+  ipcMain.handle('helm:personalLook', ()=>experience.look());
+  ipcMain.handle('helm:rememberLook', (event,look:Appearance|null)=>{
+    if (event.sender !== mainWindow?.webContents) throw new Error('Use Helm desktop to save a style.');
+    return experience.remember(look);
   });
   registerEvolve(svc.db.evolve, () => mainWindow);
   svc.relay.onChange = () => {

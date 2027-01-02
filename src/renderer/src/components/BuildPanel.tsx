@@ -1,3 +1,4 @@
+import { BuildLessons, PersonalLook } from './BuildMemory';
 import React,{useEffect,useRef,useState} from 'react';
 import {
   ArrowLeft,ArrowRight,ArrowUp,Check,ChevronDown,ChevronRight,Download,FolderOpen,History,ImagePlus,
@@ -65,11 +66,12 @@ function Design({look,change,save,disabled,template}:{template:boolean;look:Appe
     </select></label>
     <label>Corners · {look.radius}px<input type="range" min="0" max="30" value={look.radius} onChange={e=>set({radius:Number(e.target.value)})}/></label>
     <button className="btn btn-primary" disabled={disabled} onClick={save}>Save version</button>
+    <PersonalLook look={look} change={change} template={template}/>
     <p>Free local edits. Previous versions stay available.</p>
   </div>;
 }
 
-export function BuildPanel({project,active}:{project:ProjectRecord;active:boolean}){
+export function BuildPanel({project,active,review}:{project:ProjectRecord;active:boolean;review:(version:string)=>void}){
   const api=getBridgeAPI(),id=project.id;
   const [state,setState]=useState<BuildState>();
   const [prompt,setPrompt]=useState('');
@@ -189,6 +191,7 @@ export function BuildPanel({project,active}:{project:ProjectRecord;active:boolea
         <button className="btn" onClick={()=>void api.buildLimit(id,limit===''?null:Number(limit)).catch(e=>setError(describe(e)))}>Set limit</button></div>
       </div>
       <label><input type="checkbox" checked={repair} onChange={e=>setRepair(e.target.checked)}/> Allow one extra AI request if checks fail</label>
+      <BuildLessons key={recipe??'custom'} id={id} topic={recipe??'custom'}/>
       <p>Drop an image for its colors and approximate layout. Only the style description goes to an assistant.</p>
     </div>}
     <div className="bm-help">
@@ -250,7 +253,8 @@ export function BuildPanel({project,active}:{project:ProjectRecord;active:boolea
           <div className="bm-between bm-aside-title"><strong>{tool==='history'?'Versions':tool==='publish'?'Run & export':tool==='map'?'Build map':'Design'}</strong>
             <button className="btn-icon" aria-label="Close panel" onClick={()=>setTool(undefined)}><X size={15}/></button></div>
           {tool==='design'&&<Design template={!!build.recipe} look={look} change={setLook} disabled={state.paused} save={()=>void run({prompt:'Apply design',from:build.id,design:look,repair:false})}/>}
-          {tool==='map'&&<><BuildMap state={state} build={build}/><p>Checks run in an isolated copy. Confirm the remaining actions in Preview.</p></>}
+          {tool==='map'&&<><BuildMap state={state} build={build}/><p>Checks run in an isolated copy. Confirm the remaining actions in Preview.</p>
+            <button className="bm-link" onClick={()=>review(build.id)}>Review in Evolve <ArrowRight size={13}/></button></>}
           {tool==='history'&&<>{state.builds.map(b=><button className="bm-version" key={b.id} aria-current={b.id===build.id}
             onClick={()=>{if(b.id!==build.id){setSelected(b.id);setPicture('');}}}><strong>{b.title??'App'}</strong><small>{date(b)} · {b.engine}</small></button>)}</>}
           {tool==='publish'&&<div className="bm-publish">

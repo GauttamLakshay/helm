@@ -138,6 +138,13 @@ export class EvolveStore {
     });
   }
 
+  readForHandoff(project:string, id:string, updated:string) {
+    const note = this.db.prepare('SELECT title,body FROM evolve_notes WHERE project=? AND id=? AND updated=?')
+      .get(project,id,updated);
+    if (!note) throw new Error('A selected note changed or was removed. Select it again.');
+    return {title:String(note.title),body:String(note.body)};
+  }
+
   remove(project: string, id: string) {
     this.change(project, () => Number(this.db.prepare('DELETE FROM evolve_notes WHERE project=? AND id=?').run(project,id).changes));
   }

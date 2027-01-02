@@ -53,6 +53,8 @@ export const App: React.FC = () => {
   const [nativeTasks, setNativeTasks] = useState<NativeQueueTask[]>([]);
   const [providerStatuses, setProviderStatuses] = useState<Record<string, 'connected' | 'unconfigured' | 'unavailable' | 'error'>>({});
   const [tab, setTab] = useState<TabId>('head');
+  const [review,setReview] = useState<{projectId:string;buildId:string}>();
+  useEffect(()=>{if(tab!=='evolve')setReview(undefined);},[tab]);
   const [showNewProject, setShowNewProject] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
   const [connection, setConnection] = useState<ConnectionStatus>();
@@ -329,7 +331,8 @@ export const App: React.FC = () => {
             )}
 
             {projectState && <div hidden={tab !== 'build'}>
-              <BuildPanel key={projectState.project.id} project={projectState.project} active={tab==='build'}/>
+              <BuildPanel key={projectState.project.id} project={projectState.project} active={tab==='build'}
+                review={buildId=>{setReview({projectId:projectState.project.id,buildId}); setTab('evolve');}}/>
             </div>}
             {projectState && <div hidden={tab !== 'head'}>
                   <HeadChatPanel
@@ -420,7 +423,7 @@ export const App: React.FC = () => {
             ) : (
               <div className="stage-inner">
                 {tab === 'evolve' ? (
-                  <EvolvePanel key={projectState.project.id} id={projectState.project.id} memory={projectState.memory}/>
+                  <EvolvePanel key={projectState.project.id} id={projectState.project.id} memory={projectState.memory} review={review?.projectId===projectState.project.id ? review.buildId : undefined}/>
                 ) : tab === 'toolbox' ? (
                   <Toolbox key={projectState.project.id} id={projectState.project.id}/>
                 ) : tab === 'supervisor' ? (

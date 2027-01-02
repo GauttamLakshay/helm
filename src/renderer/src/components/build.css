@@ -114,3 +114,9 @@
 }
 @media(max-height:760px){.bm-home{margin-top:4vh}.bm-hero{padding-bottom:18px}.bm-hero .helm-emblem{width:46px;height:46px;margin-bottom:14px}.bm-composer textarea{min-height:75px}}
 @media(prefers-reduced-motion:reduce){.bm-spin{animation:none}}
+.bm-memory { border-top: 1px solid var(--border-default); padding: 10px 0; font-size: 12px; }
+.bm-memory summary { cursor: pointer; color: var(--ink-primary); font-weight: 500; }
+.bm-memory .bm-row { flex-wrap: wrap; gap: 5px; }
+.bm-memory .btn { height: 29px; padding: 0 8px; font-size: 11.5px; }
+.bm-memory article { padding: 10px 0; overflow-wrap: anywhere; }
+.build-panel .bm-memory p { margin: 7px 0; white-space: pre-line; font-size: 12px; }
