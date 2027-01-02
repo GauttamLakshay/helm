@@ -31,6 +31,18 @@ Open **More → Evolve** in a project. Choose **New entry** to save a note, sour
 
 Phase 1 supports text and references. The per-project limit of roughly 64 MiB measures serialized entry data with space reserved for backup metadata. SQLite indexes and temporary files use additional disk space. The local database relies on your OS account and disk protection. Backup files use scrypt and AES-256-GCM, with a fresh salt and nonce each time. Helm reads back and authenticates each staged file before publishing it. Cloud providers handle their own sync status.
 
+## Discover public skills and resources
+
+1. Open **More → Evolve → Discover**. Enter interests such as “3D lighting, shadows” or leave the field blank. Helm also considers recent build titles, unfinished manual checks and notes from project reviews. Matching happens locally.
+2. Expand **Sources** to choose public indexes. You can add one public GitHub skill repository per project by pasting its URL or entering `owner/repo`. Choose **Discover now** for one check. Select **Check daily while Helm is open** before starting to keep checking automatically.
+3. Browse **For you**, **Skills**, **Resources** and **Updates**. Expand the source report to check counts and failures. Dismiss unwanted suggestions or restore them under **Dismissed**. The New label marks items absent from the previous successful check of that source.
+4. Select **Review** to read a skill or source. Edit the draft and save it to Evolve if useful. Check the original source, license, dependencies and instructions. Markdown stays plain text. Helm does not execute it or download bundled scripts. Saving a resource keeps a link and notes. Discovery never automatically shares a skill with assistants.
+5. Use **Settings** to change interests or sources, or uncheck daily checks and select **Save settings**. **Stop** cancels the current scan. Results from unavailable sources remain available from the last successful check.
+
+Built-in sources cover Anthropic, OpenAI, Vercel, Three.js and Remotion skill catalogs, community design, game and audio directories, the web.dev blog and the latest Godot release. Discovery uses public GitHub endpoints and web.dev without keys or inference. Hosts can see normal request metadata including the repository names and any skill paths you preview. Project content and search terms stay local. Public limits, removed files and changes to directory formats can affect availability. Listing a resource does not guarantee its quality, price, availability or usage rights.
+
+**Storage and schedule.** Discovery checks due projects at startup and every 15 minutes while the desktop app runs, with at least 24 hours between completed automatic checks per project. The local inbox keeps up to 24 active candidates and 24 dismissed items per source. The most recent 1,500 decisions are remembered per project. Saved entries use the usual Evolve backup system. Inbox state and schedules remain on the device.
+
 ## Project skills
 
 Open **More → Evolve → Skills**. Try the CSV export starter, edit it and save it. Type “Build an expense tracker with CSV export” in **Build**. Open the matching skills below the prompt to see what matched and how often each skill helped.

@@ -146,6 +146,23 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     return experience.remember(look);
   });
   registerEvolve(svc.db.evolve, () => mainWindow);
+  const discovery=svc.db.discovery;
+  const desktop=(event:Electron.IpcMainInvokeEvent)=>{
+    if(event.sender!==mainWindow?.webContents||event.senderFrame!==mainWindow.webContents.mainFrame)
+      throw new Error('Open Helm to use discovery.');
+    return discovery;
+  };
+  ipcMain.handle('helm:discovery',(e,id:string)=>desktop(e).state(id));
+  ipcMain.handle('helm:configureDiscovery',(e,id:string,settings:unknown)=>desktop(e).configure(id,settings));
+  ipcMain.handle('helm:scanDiscovery',(e,id:string)=>desktop(e).scan(id));
+  ipcMain.handle('helm:stopDiscovery',(e,id:string)=>desktop(e).stop(id));
+  ipcMain.handle('helm:dismissDiscovery',(e,id:string,key:string,hide:boolean)=>desktop(e).dismiss(id,key,hide));
+  ipcMain.handle('helm:previewDiscovery',(e,id:string,key:string)=>desktop(e).preview(id,key));
+  ipcMain.handle('helm:saveDiscovery',(e,id:string,key:string,entry:import('../shared/evolve').KnowledgeInput)=>desktop(e).save(id,key,entry));
+  const check=()=>void discovery.tick().catch(()=>console.warn('Could not check discovery sources.'));
+  const timer=setInterval(check,15*60_000);
+  app.once('before-quit',()=>{clearInterval(timer);discovery.close();});
+  check();
   svc.relay.onChange = () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('helm:relayChanged');
   };

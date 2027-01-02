@@ -1,9 +1,10 @@
+import { DiscoveryPanel } from './Discovery';
 import { SkillShelf } from './Skills';
 import { ProjectHandoff } from './ProjectHandoff';
 import { ProjectReviewPanel } from './ProjectReview';
 import { useEffect, useState } from 'react';
 import {
-  Archive, ArrowLeft, ClipboardCheck, Copy, ArrowRight, BookOpen, Check, ChevronRight, FileText,
+  Compass, Archive, ArrowLeft, ClipboardCheck, Copy, ArrowRight, BookOpen, Check, ChevronRight, FileText,
   FlaskConical, HardDrive, Layers, Link2, LockKeyhole, Plus, Search, Trash2,
 } from 'lucide-react';
 import { knowledgeKinds, type BackupAction, type KnowledgeInput, type LibraryPage } from '@shared/evolve';
@@ -23,9 +24,20 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
   const [query,setQuery] = useState('');
   const [offset,setOffset] = useState(0);
   const [refresh,reload] = useState(0);
-  const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'>(review?'review':'list');
+  const [view,show] = useState<'list'|'editor'|'backup'|'review'|'handoff'|'discover'>(review?'review':'list');
   const [initial,setInitial]=useState(review);
   const [skills,setSkills] = useState(false);
+  const [discoveries,setDiscoveries]=useState(0);
+  useEffect(()=>{
+    if(view!=='list'||skills)return;
+    let live=true;
+    const read=()=>void api.discovery(id).then(data=>{
+      if(live)setDiscoveries(data.items.filter(item=>item.fresh&&!item.hidden).length);
+    }).catch(()=>{});
+    read();
+    const timer=setInterval(read,60000);
+    return ()=>{live=false;clearInterval(timer);};
+  },[view,skills,id]);
   const [editing,edit] = useState<string>();
   const [note,setNote] = useState(blank);
   const [confirmDelete,setConfirmDelete] = useState(false);
@@ -79,7 +91,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
       <div>
         {view==='list' && skills && <button className="ev-back" onClick={()=>setSkills(false)}><ArrowLeft size={14}/> Evolve</button>}
         {view !== 'list' && <button disabled={busy} className="ev-back" onClick={back}><ArrowLeft size={14}/> {skills?'Project skills':'Evolve'}</button>}
-        <h1>{view==='list'?(skills?'Project skills':'Evolve'):view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
+        <h1>{view==='list'?(skills?'Project skills':'Evolve'):view==='discover'?'Discover':view==='backup'?'Backups':view==='review'?'Project review':view==='handoff'?'Hand off to another AI':editing?'Edit entry':'New entry'}</h1>
         {view==='list' && !skills && <p>Keep the ideas, sources and techniques that worked in this project.</p>}
       </div>
       {view==='list' && !skills && <div className="ev-buttons">
@@ -92,6 +104,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
     {error && <div className="ev-status" role="alert">{error}</div>}
     {message && <div className="ev-status" role="status"><Check size={16}/>{message}</div>}
     {page?.backupError && <div className="ev-status" role="alert">{page.backupError}</div>}
+    {view==='discover' && <DiscoveryPanel id={id} refreshLibrary={()=>{setQuery('');setOffset(0);reload(n=>n+1);}}/>}
     {view==='handoff' && <ProjectHandoff id={id}/>}
     {view==='review' && <ProjectReviewPanel id={id} initial={initial} preview={openEditor}/>}
     {view==='list' && skills && <SkillShelf id={id} edit={openEditor}/>}
@@ -99,6 +112,7 @@ export function EvolvePanel({id, memory, review}: {id:string; memory:MemoryEntry
       <div className="sk-nav">
       <label className="ev-search"><Search size={17}/><input type="search" maxLength={256} aria-label="Search knowledge"
         placeholder="Search this library" value={query} onChange={e=>{setQuery(e.target.value);setOffset(0);}}/></label>
+        <button className="btn" onClick={()=>{clear();show('discover');}}><Compass size={15}/> Discover{discoveries>0&&<span className="ds-new">{discoveries} new</span>}</button>
         <button className="btn" onClick={()=>{clear();setSkills(true);}}><Layers size={15}/> Skills</button>
       </div>
       {!page ? !error && <p>Opening library…</p> : <>

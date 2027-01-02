@@ -8,6 +8,8 @@
 
 - Project skills add Markdown import, six editable starters, note copying, task matching and one editable user rating per skill and work item. Both MCP clients expose temporary, read-only skill lookup. Keyword relevance and tie-breaking feedback are local heuristics. Actual effects on build quality and provider quota remain unmeasured.
 - Skills verification included 89 passing tests, typecheck, production build and Linux Electron. A real local relay client read an approved excerpt and returned no results after both individual and project-wide revocation. Windows ZIP integrity was checked. Native Windows execution and live provider inference remain untested.
-- Next up are account profiles and optional local intelligence. Automated discovery, skill synthesis, community packs and independent experiments remain planned.
+- Phase 4 adds desktop-only discovery across 10 public sources and an optional GitHub skills repo. Local keyword ranking, optional daily scans, dismissal, recovery after unavailable sources and review before import work independently of the AI providers. This release checks selected catalogs. Broader feed ingestion, automatic quality evaluation, skill synthesis and permitted media analysis remain planned.
+- Verification included typecheck, production build, 99 passing tests and Linux Electron using real public sources. The live scan parsed 1,745 entries across 10 sources, then reviewed and saved one Three.js skill and one reference into a disposable project. Automatic timing was tested with a simulated clock. Windows package integrity was verified without native execution.
+- The other workstream owns account profiles and optional local intelligence. Keep sharing permissions and imported content separate.
 
 Update this file after each milestone with the actual scope, test results, limitations and next owner.

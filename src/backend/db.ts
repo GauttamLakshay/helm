@@ -1,3 +1,4 @@
+import { Discovery } from './discovery';
 import { SkillStore } from './skills';
 import { ExperienceStore } from './experience';
 import { AvailabilityStore } from './availability';
@@ -71,6 +72,7 @@ export class HelmDB {
   readonly experience: ExperienceStore;
   readonly evolve: EvolveStore;
   readonly skills: SkillStore;
+  readonly discovery: Discovery;
 
   constructor(dbPath: string) {
     this.dbPath = dbPath;
@@ -85,9 +87,11 @@ export class HelmDB {
     this.experience = new ExperienceStore(this.db);
     this.evolve = new EvolveStore(this.db);
     this.skills = new SkillStore(this.db);
+    this.discovery = new Discovery(this.db,this);
   }
 
   close(): void {
+    this.discovery.close();
     this.db.close();
   }
 
@@ -810,6 +814,7 @@ export class HelmDB {
   }
 
   deleteProject(id: string): void {
+    this.discovery.stop(id);
     this.db.prepare('DELETE FROM projects WHERE id = ?').run(id);
   }
 

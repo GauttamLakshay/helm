@@ -5,6 +5,13 @@ import type { TimelineEvent } from '../shared/types';
 const api: HelmAPI = {
   availability: id => ipcRenderer.invoke('helm:availability',id),
   setAvailability: (id,scope,target,off) => ipcRenderer.invoke('helm:setAvailability',id,scope,target,off),
+  discovery:id=>ipcRenderer.invoke('helm:discovery',id),
+  configureDiscovery:(id,settings)=>ipcRenderer.invoke('helm:configureDiscovery',id,settings),
+  scanDiscovery:id=>ipcRenderer.invoke('helm:scanDiscovery',id),
+  stopDiscovery:id=>ipcRenderer.invoke('helm:stopDiscovery',id),
+  dismissDiscovery:(id,key,hide)=>ipcRenderer.invoke('helm:dismissDiscovery',id,key,hide),
+  previewDiscovery:(id,key)=>ipcRenderer.invoke('helm:previewDiscovery',id,key),
+  saveDiscovery:(id,key,entry)=>ipcRenderer.invoke('helm:saveDiscovery',id,key,entry),
   findSkills: (id,query) => ipcRenderer.invoke('helm:findSkills',id,query),
   stopSkillSharing: id => ipcRenderer.invoke('helm:stopSkillSharing',id),
   shareSkill: (id,key,preview) => ipcRenderer.invoke('helm:shareSkill',id,key,preview),

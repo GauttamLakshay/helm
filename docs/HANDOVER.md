@@ -4,13 +4,14 @@ Helm is a local desktop workshop for people who want to build with the assistant
 
 ## Split for Phase 2
 
-The first workstream includes provider and host Off switches, project reviews, handoff and project skills. Use at most one patch below, only for changes you are missing. Inspect it first and use `git am -3 /path/to/file.patch` on a clean integration branch. Preserve existing work and never force-push.
+The first workstream includes provider and host Off switches, project reviews, handoff, project skills and internet discovery. Use at most one patch below, only for changes you are missing. Inspect it first and use `git am -3 /path/to/file.patch` on a clean integration branch. Preserve existing work and never force-push.
 
 | Already present | Patch to apply |
 | --- | --- |
-| Phase 1 at `707937c` | `Helm-Through-Skills.patch` |
-| Phase 2A at `7bcfc2f` | `Helm-Experience-and-Skills.patch` |
-| Experience at `a829b79` | `Helm-Skills-only.patch` |
+| Phase 1 at `707937c` | `Helm-Through-Discovery.patch` |
+| Phase 2A at `7bcfc2f` | `Helm-After-Access.patch` |
+| Experience at `a829b79` | `Helm-After-Experience.patch` |
+| Project skills at `cee6049` | `Helm-Discovery-only.patch` |
 
 Keep the `helm_skills` lookup read-only in both MCP clients. When account profiles land, apply profile Off to this route as well. The current caller label comes from the local connector. It cannot authenticate a vendor account. Preserve the desktop-only preview and explicit sharing step. Hand off works independently of account profiles.
 

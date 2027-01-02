@@ -1,0 +1,27 @@
+.ds-toolbar,.ds-intro,.ds-source,.ds-config .ds-auto,.ds-grid label { display:flex; align-items:center; gap:12px; }
+.ds-toolbar,.ds-source { justify-content:space-between; flex-wrap:wrap; }
+.ds-intro { margin:22px 0; }
+.ds-intro strong { font-size:16px; letter-spacing:-.25px; font-weight:550; }
+.ds-config { display:grid; gap:17px; padding:22px; border:1px solid var(--border-default); border-radius:16px; background:#191919; }
+.ds-config .input { display:block; width:100%; padding:11px; margin-top:9px; }
+.ds-config small,.ds-row small,.ds-report { color:var(--ink-secondary); font-size:12px; }
+.ds-config small { margin-left:6px; }
+.ds-config p { margin-top:-10px; }
+.ds-config details { padding:14px 0; border-block:1px solid var(--border-default); }
+.ds summary,.ds-config input[type=checkbox] { cursor:pointer; }
+.ds-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(200px,1fr)); gap:12px; margin:17px 0; }
+.ds-grid label,.ds-config .ds-auto { gap:8px; cursor:pointer; }
+.ds-config input[type=checkbox] { accent-color:white; margin:0; }
+.ds-report { margin:9px 0 16px; }
+.ds-report p { padding:4px 0 0 14px; }
+.ds-row { display:grid; grid-template-columns:22px minmax(0,1fr) auto auto; align-items:center; gap:10px; border-bottom:1px solid var(--border-subtle); padding:15px 4px; }
+.ds-row strong { font-size:14px; font-weight:550; }
+.ds-row strong,.ds-row small { display:block; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ds-row small { margin-top:5px; }
+.ds-row p { font-size:12px; margin-top:4px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.ds-row>svg,.ds-row .btn-ghost { color:var(--ink-secondary); }
+.ds-row .btn-ghost { padding-inline:8px; }
+.ds-source span { flex:1; overflow-wrap:anywhere; user-select:text; font-size:12px; color:var(--ink-secondary); }
+.ds-preview .ev-back { justify-self:start; padding:0; }
+.ds-preview textarea { font-family:monospace; }
+.ds-new { font-size:10px; color:#151515; background:#eee; padding:2px 5px; border-radius:4px; margin-right:7px; vertical-align:1px; }
