@@ -9,7 +9,7 @@ interface NewProjectModalProps {
 }
 
 const PRESETS: Array<{ id: NonNullable<CreateProjectInput['preset']>; title: string; subtitle: string }> = [
-  { id: 'relay', title: 'Local Relay · No API', subtitle: 'Connect local tools or paste replies from any chat. Only relay agents allowed.' },
+  { id: 'relay', title: 'Use my own AI', subtitle: 'Connect an installed assistant or paste replies from a chat. No API key needed.' },
   { id: 'mock-pair', title: 'Mock demo (3 agents)', subtitle: 'No API key required · Architect, Developer, Reviewer' },
   { id: 'codex-claude', title: 'Codex + Claude', subtitle: 'Claude Agent + Codex Builder + Claude API Reviewer' },
   { id: 'antigravity-claude', title: 'Antigravity + Claude', subtitle: 'Google Antigravity sidecar + Claude Agent SDK' },
@@ -41,7 +41,7 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!workspacePath.trim()) {
-      setError('Select a local repository folder.');
+      setError('Choose a project folder.');
       return;
     }
     setBusy(true);
@@ -65,27 +65,27 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
   };
 
   return (
-    <div className="modal-backdrop">
-      <div className="modal-card">
+    <div className="modal-backdrop" onKeyDown={e=>{if (e.key === 'Escape' && !busy) onClose();}}>
+      <div className="modal-card new-project" role="dialog" aria-modal="true" aria-label="Open a project">
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <div>
-            <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 600 }}>Open local workspace</h2>
+            <h2 style={{ margin: 0, fontSize: 15.5, fontWeight: 600 }}>Open a project</h2>
             <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginTop: 2 }}>
               Use a trusted folder. External tools run with their own permissions.
             </div>
           </div>
-          <button className="btn-icon" onClick={onClose}>
+          <button className="btn-icon" aria-label="Close" onClick={onClose}>
             <X size={15} />
           </button>
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 13 }}>
           <div className="field">
-            <label>Workspace folder</label>
+            <label htmlFor="folder-path">Project folder</label>
             <div style={{ display: 'flex', gap: 6 }}>
               <input
-                className="input mono"
-                placeholder="D:\Projects\my-repo"
+                className="input" autoFocus id="folder-path"
+                placeholder="Choose a folder or paste its path"
                 value={workspacePath}
                 onChange={(e) => setWorkspacePath(e.target.value)}
               />
@@ -96,39 +96,25 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
           </div>
 
           <div className="field">
-            <label>Project name</label>
+            <label htmlFor="project-name">Project name</label>
             <input
               className="input"
-              placeholder="e.g. Payments service"
+              id="project-name" placeholder="My project"
               value={name}
               onChange={(e) => setName(e.target.value)}
             />
           </div>
 
           <div className="field">
-            <label>Starter agent roster</label>
-            <div className="grid-2" style={{ gap: 7 }}>
-              {PRESETS.map((p) => (
-                <button
-                  type="button"
-                  key={p.id}
-                  onClick={() => setPreset(p.id)}
-                  style={{
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    padding: '9px 11px',
-                    borderRadius: 8,
-                    border: `1px solid ${preset === p.id ? 'rgba(255,255,255,0.34)' : 'var(--border-default)'}`,
-                    background: preset === p.id ? 'rgba(255,255,255,0.075)' : 'var(--bg-code)',
-                  }}
-                >
-                  <div style={{ fontWeight: 500, fontSize: 12, color: 'var(--ink-primary)' }}>{p.title}</div>
-                  <div style={{ fontSize: 11, color: 'var(--ink-muted)', marginTop: 2 }}>{p.subtitle}</div>
-                </button>
-              ))}
-            </div>
+            <label htmlFor="project-setup">How do you want to start?</label>
+            <select id="project-setup" className="select" value={preset}
+              onChange={e=>setPreset(e.target.value as typeof preset)}>
+              {PRESETS.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
+            </select>
+            <span className="project-help">{PRESETS.find(p=>p.id===preset)?.subtitle}</span>
           </div>
-
+          <details className="budget-options">
+            <summary>Project limits</summary>
           <div className="grid-2">
             <div className="field">
               <label>Token budget</label>
@@ -154,12 +140,13 @@ export const NewProjectModal: React.FC<NewProjectModalProps> = ({ onClose, onPic
             </div>}
           </div>
 
+          </details>
           {error && <div className="tag tag-err" style={{ padding: '6px 10px', borderRadius: 7 }}>{error}</div>}
 
           <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 8, marginTop: 4 }}>
             <button type="button" className="btn" onClick={onClose}>Cancel</button>
             <button type="submit" className="btn btn-primary" disabled={busy}>
-              {busy ? 'Opening…' : 'Open workspace'}
+              {busy ? 'Opening…' : 'Open project'}
             </button>
           </div>
         </form>

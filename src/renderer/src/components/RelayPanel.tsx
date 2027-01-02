@@ -4,12 +4,20 @@ import type { AgentConfig, ProjectRecord, LaunchAccess, LaunchSpec } from '@shar
 import type { HelmAPI } from '@shared/ipc';
 import { getBridgeAPI } from '../api';
 
+export type ConnectionStatus = {
+  projectId: string;
+  manual: boolean;
+  off: boolean;
+  channels: string[];
+};
+
 interface Props {
+  onStatus: (status: ConnectionStatus) => void;
   project: ProjectRecord;
   agents: AgentConfig[];
 }
 
-export function RelayPanel({ project, agents }: Props) {
+export function RelayPanel({ project, agents, onStatus }: Props) {
   const [state, setState] = useState<Awaited<ReturnType<HelmAPI['relayState']>>>();
   const [mode, setMode] = useState('codex');
   const [caller, setCaller] = useState('codex');
@@ -28,6 +36,13 @@ export function RelayPanel({ project, agents }: Props) {
   const channels = [...new Set(agents.filter(a => a.enabled && a.providerId === 'relay').map(a => a.model))];
   const jobs = state?.jobs ?? [];
   const job = jobs.find(j => j.id === selected) ?? jobs[0];
+  const manual = jobs.some(j => !j.asking && !j.route);
+  useEffect(() => {
+    if (state) onStatus({
+      projectId: project.id, manual, off: state.settings.access === 'off',
+      channels: state.workers.map(w => w.channel),
+    });
+  },[manual,project.id,onStatus,state]);
   const draft = job ? drafts[job.id] ?? '' : '';
 
   useEffect(() => {
@@ -102,15 +117,15 @@ export function RelayPanel({ project, agents }: Props) {
     : JSON.stringify({ mcpServers: { helm_relay: { command: 'node', args: clientArgs } } }, null, 2);
 
   return <>
-    <button className={'btn btn-sm' + (jobs.length ? ' btn-primary' : '')} onClick={() => setOpen(true)}>
-      <Cable size={14} /> Local Relay {jobs.length ? '· ' + jobs.length + ' waiting' : project.relayOnly ? '· No API' : ''}
+    <button className={'btn relay-open' + (jobs.length ? ' btn-primary' : '')} onClick={() => setOpen(true)}>
+      <Cable size={15}/> {jobs.length ? manual ? 'Add reply' : 'AI requests · ' + jobs.length : state?.settings.access === 'off' ? 'AI paused' : state?.workers.length ? 'AI connections' : 'Connect AI'}
     </button>
     {open && <div className="modal-backdrop" onKeyDown={e => { if (e.key === 'Escape') setOpen(false); }}>
-      <section className="modal-card relay-panel" role="dialog" aria-modal="true" aria-label="Local Relay">
+      <section className="modal-card relay-panel" role="dialog" aria-modal="true" aria-label="AI connections">
         <div className="relay-line">
-          <strong style={{fontSize: 16}}>Local Relay</strong>
-          <span className="tag">{project.relayOnly ? 'Relay only' : 'Mixed project'}</span>
-          <button className="btn-icon" style={{marginLeft:'auto'}} aria-label="Close" onClick={() => setOpen(false)}><X size={16}/></button>
+          <strong style={{fontSize: 16}}>{job ? 'AI requests' : 'Connect your AI'}</strong>
+          <span className="tag">{project.relayOnly ? 'No API key' : 'Mixed project'}</span>
+          <button autoFocus className="btn-icon" style={{marginLeft:'auto'}} aria-label="Close" onClick={() => setOpen(false)}><X size={16}/></button>
         </div>
         {project.relayOnly && state?.settings && <>
           <div className="relay-line">
@@ -126,13 +141,95 @@ export function RelayPanel({ project, agents }: Props) {
             </select>
           </div>
           <div>{state.settings.access === 'turbo' ? 'Approved relay tools can start automatically and use their own quotas.'
-            : state.settings.access === 'off' ? 'Relay disabled. Switch to Ask or Turbo to resume.' : 'Helm asks before sharing a prompt or starting a relay tool.'}</div>
+            : state.settings.access === 'off' ? 'AI requests are paused. Choose Ask every time or Turbo to resume.' : 'Helm asks before sharing a prompt or starting an assistant.'}</div>
           {state.settings.profiles.map(p => <div className="relay-line" key={p.id}>
             <div style={{flex:1,minWidth:0,overflowWrap:'anywhere'}} title={p.executable}>
               <strong>{p.host}</strong> · {p.channel} · {p.policy}<br/>{p.models.join(', ')}
             </div>
             <button className="btn btn-sm" disabled={busy} onClick={() => update(() => getBridgeAPI().removeLauncher(project.id, p.id))}>Remove</button>
           </div>)}
+        </>}
+        {job && <>
+          <div className="relay-line">
+            {jobs.map(j => <button className={'btn btn-sm' + (j.id === job.id ? ' btn-primary' : '')}
+              key={j.id} onClick={() => { setSelected(j.id); setNotice(''); }}>
+              {j.agent} · {j.id.slice(0, 5)}
+            </button>)}
+          </div>
+          <div>Channel <b>{job.channel}</b> · Expires by {new Date(job.expiresAt).toLocaleTimeString()}</div>
+          <textarea className="input mono" aria-label="Prompt" value={job.prompt} readOnly />
+          <div className="relay-line">
+            <button className="btn btn-sm" onClick={() => copy(job.prompt)}><Copy size={13}/> Copy prompt</button>
+            <span>Check included project data before sharing.</span>
+          </div>
+          {job.asking ? <strong>Awaiting launch permission</strong> : job.route ? <strong>Assigned to {job.route.host} · {job.route.model}. Waiting for the selected worker.</strong> : <>
+          <textarea className="input" aria-label="Assistant reply"  placeholder="Paste the assistant’s full reply here, including any action blocks."
+            value={draft} onChange={e => setDrafts({...drafts, [job.id]: e.target.value})} />
+          <div>Only paste replies you trust. They can ask other assistants for help or start project checks.</div>
+          </>}
+          <div className="relay-line">
+            <button className="btn btn-sm" disabled={busy} onClick={() => submit(null)}>Cancel request</button>
+            {!job.asking && !job.route && <button className="btn btn-primary btn-sm" disabled={busy || !draft.trim()} onClick={() => submit(draft)}>Return reply</button>}
+          </div>
+        </>}
+        <details open={!job && !state?.settings.profiles.length}>
+          <summary>{project.relayOnly ? 'Connect an installed assistant' : 'Automatic connection · Node.js 22+'}</summary>
+          <p>Choose an assistant you’ve already installed and signed in to. Match the role to the assistant selected in Chat.</p>
+          <div className="grid-2">
+            <label>Team role<select className="select" aria-label="Channel" value={channel || job?.channel || channels[0]} onChange={e => setChannel(e.target.value)}>
+              {channels.map(c => <option key={c} value={c}>{agents.find(a=>a.providerId==='relay' && a.model===c)?.name ?? c}</option>)}
+            </select></label>
+            <label>Assistant<select className="select" aria-label="Worker" value={mode} onChange={e => { setMode(e.target.value); setModelIds(''); }}>
+              <option value="custom">Custom program</option>
+              <option value="gguf">Offline GGUF model</option>
+              <option value="antigravity">Antigravity CLI · cloud{state?.detected?.includes('antigravity') ? ' · found' : ''}</option>
+              <option value="codex">Codex CLI · cloud{state?.detected?.includes('codex') ? ' · found' : ''}</option>
+              <option value="claude">Claude Code · cloud{state?.detected?.includes('claude') ? ' · found' : ''}</option>
+            </select></label>
+          </div>
+          {mode === 'custom' && <input className="input" aria-label="App name" value={hostName} onChange={e => setHostName(e.target.value)} />}
+          {mode !== 'gguf' && <label>Model ID
+            <input className="input" value={modelIds} onChange={e => setModelIds(e.target.value.replace(/, +/g, ','))}
+              placeholder={mode === 'antigravity' ? 'Discover with agy models' : 'Enter the model ID from your assistant'} />
+          </label>}
+          {routed && <details><summary>Team preferences</summary>
+            <div className="grid-2">
+              <select className="select" aria-label="Specialty" value={specialty} onChange={e => setSpecialty(e.target.value)}>
+                {['general','architecture','implementation','debugging','code_review','ui_design','research','testing','documentation'].map(x =>
+                  <option key={x} value={x}>{x === 'architecture' ? 'Planning & architecture' : x.replace('_',' ')}</option>)}
+              </select>
+              <select className="select" aria-label="Quota preference" value={policy} onChange={e => setPolicy(e.target.value)}>
+                <option value="prefer">Prefer this worker</option><option value="normal">Normal priority</option>
+                <option value="reserve">Reserve · explicit only</option>
+              </select>
+            </div>
+            <p>Preferences guide routing. Helm cannot read every app’s remaining quota. Run separate workers for models with different strengths.</p>
+          </details>}
+          {project.relayOnly && <>
+            <button className="btn btn-primary" disabled={!valid || !channels.length || busy || !routed || (mode === 'antigravity' && !modelIds.trim())}
+              onClick={saveLauncher}>Connect assistant</button>
+            <p>{mode === 'gguf' ? 'Select your model file. Requires Python and llama-cpp-python.'
+              : mode === 'custom' ? 'Select an executable that takes --model ID and reads a prompt from stdin.'
+              : 'For multiple models, separate IDs with commas. The first is the default.'}</p>
+          </>}
+          <details><summary>Advanced · Start a terminal worker</summary>
+          {mode === 'custom' && routed && <p>Include the literal argument <b>{quote('{model}')}</b> where your program expects its model ID.</p>}
+          <p>{mode === 'custom' ? 'Append the executable and arguments. It must read standard input and print a reply.'
+            : mode === 'gguf' ? 'Requires Python with llama-cpp-python. Append the quoted path to your local GGUF chat model.'
+            : 'Only use with a separately installed CLI signed in to your chosen plan. The CLI sends prompts to its provider and may incur charges.'}</p>
+          <code>{command || (valid ? 'Enable a relay agent to get started.' : 'Check the app name and model IDs. Omit spaces.')}</code>
+          {command && <button className="btn btn-sm" onClick={() => copy(command)}>Copy command{mode === 'custom' || mode === 'gguf' ? ' prefix' : ''}</button>}
+          <p>Run one worker per channel or change the channel in agent settings. Available channels: {channels.join(', ') || 'none'}.</p>
+          <div>Workers can see project context and use their own account, permissions and quota. Helm does not supply API keys or monitor external billing.</div>
+          </details>
+        </details>
+        {!job && <>
+          <details><summary>Copy and paste replies from any chat</summary>
+            <p>Send a message in Chat, then click the waiting request at the top. Copy the prompt into your AI chat and paste the reply back here.</p>
+          </details>
+        </>}
+        {project.relayOnly && state && <details className="relay-extra">
+          <summary>Other connections and advanced settings</summary>
           <details>
             <summary>Use alongside ChatGPT · browser side panel</summary>
             <p>In Chrome or Edge extensions, enable developer mode and load this unpacked folder. Open the Helm extension beside your chat.</p>
@@ -150,34 +247,6 @@ export function RelayPanel({ project, agents }: Props) {
             {pairCode && state.paired && <input aria-label="Session code" className="input" type="password" readOnly value={pairCode} onFocus={e => e.target.select()} />}
             <p>Paste only into the extension. This private code grants text delegation for {project.name} until revoked or Helm exits. Keep the panel open to see replies.</p>
           </details>
-        </>}
-        {job ? <>
-          <div className="relay-line">
-            {jobs.map(j => <button className={'btn btn-sm' + (j.id === job.id ? ' btn-primary' : '')}
-              key={j.id} onClick={() => { setSelected(j.id); setNotice(''); }}>
-              {j.agent} · {j.id.slice(0, 5)}
-            </button>)}
-          </div>
-          <div>Channel <b>{job.channel}</b> · Expires by {new Date(job.expiresAt).toLocaleTimeString()}</div>
-          <textarea className="input mono" aria-label="Prompt" value={job.prompt} readOnly />
-          <div className="relay-line">
-            <button className="btn btn-sm" onClick={() => copy(job.prompt)}><Copy size={13}/> Copy prompt</button>
-            <span>Check included project data before sharing.</span>
-          </div>
-          {job.asking ? <strong>Awaiting launch permission</strong> : job.route ? <strong>Assigned to {job.route.host} · {job.route.model}. Waiting for the selected worker.</strong> : <>
-          <textarea className="input" aria-label="Assistant reply"  placeholder="Paste the assistant’s full reply here, including any action blocks."
-            value={draft} onChange={e => setDrafts({...drafts, [job.id]: e.target.value})} />
-          <div>Only return trusted replies. Head AI actions can trigger delegation and project checks.</div>
-          </>}
-          <div className="relay-line">
-            <button className="btn btn-sm" disabled={busy} onClick={() => submit(null)}>Cancel request</button>
-            {!job.asking && !job.route && <button className="btn btn-primary btn-sm" disabled={busy || !draft.trim()} onClick={() => submit(draft)}>Return reply</button>}
-          </div>
-        </> : <>
-          <strong>No requests waiting</strong>
-          <div>Send a message in Head AI, then open Local Relay to copy the prompt into any chat and paste its reply here. A connected worker can handle both steps automatically.</div>
-        </>}
-        {project.relayOnly && <>
           <strong>Terminal workers · {state?.workers?.filter(w => !w.onDemand).length ?? 0}</strong>
           {state?.workers?.filter(w => !w.onDemand).map(w => <div key={w.id} style={{overflowWrap:'anywhere'}}>
             <b>{w.host} / {w.channel}</b> · {w.busy ? 'busy' : 'listening'} · {w.specialty} · {w.policy}
@@ -194,58 +263,7 @@ export function RelayPanel({ project, agents }: Props) {
               <code>{'node ' + clientArgs.map(quote).join(' ')}</code>
             </>}
           </details>
-        </>}
-        <details open={!job}>
-          <summary>{project.relayOnly ? 'Add an on-demand assistant' : 'Automatic connection · Node.js 22+'}</summary>
-          <p>Choose an installed tool and the channel it serves. Cloud tools require their own login.</p>
-          <div className="grid-2">
-            <select className="select" aria-label="Channel" value={channel || job?.channel || channels[0]} onChange={e => setChannel(e.target.value)}>
-              {channels.map(c => <option key={c}>{c}</option>)}
-            </select>
-            <select className="select" aria-label="Worker" value={mode} onChange={e => { setMode(e.target.value); setModelIds(''); }}>
-              <option value="custom">Custom program</option>
-              <option value="gguf">Offline GGUF model</option>
-              <option value="antigravity">Antigravity CLI · cloud</option>
-              <option value="codex">Codex CLI · cloud</option>
-              <option value="claude">Claude Code · cloud</option>
-            </select>
-          </div>
-          {mode === 'custom' && <input className="input" aria-label="App name" value={hostName} onChange={e => setHostName(e.target.value)} />}
-          {mode !== 'gguf' && <label>Exact model IDs, separated by commas
-            <input className="input" value={modelIds} onChange={e => setModelIds(e.target.value)}
-              placeholder={mode === 'antigravity' ? 'Discover with agy models' : 'Blank for unlisted channel-only worker'} />
-          </label>}
-          {routed && <>
-            <div className="grid-2">
-              <select className="select" aria-label="Specialty" value={specialty} onChange={e => setSpecialty(e.target.value)}>
-                {['general','architecture','implementation','debugging','code_review','ui_design','research','testing','documentation'].map(x =>
-                  <option key={x} value={x}>{x === 'architecture' ? 'Planning & architecture' : x.replace('_',' ')}</option>)}
-              </select>
-              <select className="select" aria-label="Quota preference" value={policy} onChange={e => setPolicy(e.target.value)}>
-                <option value="prefer">Prefer this worker</option><option value="normal">Normal priority</option>
-                <option value="reserve">Reserve · explicit only</option>
-              </select>
-            </div>
-            <p>Preferences guide routing. Helm cannot read every app’s remaining quota. Run separate workers for models with different strengths.</p>
-          </>}
-          {project.relayOnly && <>
-            <button className="btn btn-primary" disabled={!valid || !channels.length || busy || !routed || (mode === 'antigravity' && !modelIds.trim())}
-              onClick={saveLauncher}>Save for on-demand launch</button>
-            <p>{mode === 'gguf' ? 'Select your model file. Requires Python and llama-cpp-python.'
-              : mode === 'custom' ? 'Select an executable that takes --model ID and reads a prompt from stdin.'
-              : 'Enter exact model IDs to save. The first is the channel default. No terminal or assistant window needs to stay open.'}</p>
-          </>}
-          <details><summary>Advanced · Start a terminal worker</summary>
-          {mode === 'custom' && routed && <p>Include the literal argument <b>{quote('{model}')}</b> where your program expects its model ID.</p>}
-          <p>{mode === 'custom' ? 'Append the executable and arguments. It must read standard input and print a reply.'
-            : mode === 'gguf' ? 'Requires Python with llama-cpp-python. Append the quoted path to your local GGUF chat model.'
-            : 'Only use with a separately installed CLI signed in to your chosen plan. The CLI sends prompts to its provider and may incur charges.'}</p>
-          <code>{command || (valid ? 'Enable a relay agent to get started.' : 'Check the app name and model IDs. Omit spaces.')}</code>
-          {command && <button className="btn btn-sm" onClick={() => copy(command)}>Copy command{mode === 'custom' || mode === 'gguf' ? ' prefix' : ''}</button>}
-          <p>Run one worker per channel or change the channel in agent settings. Available channels: {channels.join(', ') || 'none'}.</p>
-          <div>Workers can see project context and use their own account, permissions and quota. Helm does not supply API keys or monitor external billing.</div>
-          </details>
-        </details>
+        </details>}
         {notice && <span role="status">{notice}</span>}
         {error && <div role="alert" className="tag tag-err">{error}</div>}
       </section>

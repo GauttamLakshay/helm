@@ -99,6 +99,21 @@ export class HelmDB {
         updated_at TEXT NOT NULL
       );
 
+      CREATE TABLE IF NOT EXISTS app_builds (
+        id TEXT PRIMARY KEY,
+        project_id TEXT NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        record TEXT NOT NULL
+      );
+      CREATE INDEX IF NOT EXISTS app_builds_project ON app_builds(project_id);
+
+      CREATE TABLE IF NOT EXISTS build_sources (
+        build_id TEXT PRIMARY KEY REFERENCES app_builds(id) ON DELETE CASCADE, html TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS build_settings (
+        project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
+        journal TEXT, day TEXT, used INTEGER DEFAULT 0, daily_limit INTEGER
+      );
+
       CREATE TABLE IF NOT EXISTS project_canvases (
         project_id TEXT PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
         board TEXT NOT NULL
@@ -604,6 +619,67 @@ export class HelmDB {
   listProjects(): ProjectRecord[] {
     const rows = this.db.prepare('SELECT * FROM projects ORDER BY updated_at DESC').all() as Array<Record<string, unknown>>;
     return rows.map(mapProject);
+  }
+
+  appBuilds(projectId:string): import('../shared/build').AppBuild[] {
+    const rows = this.db.prepare('SELECT record FROM app_builds WHERE project_id = ? ORDER BY rowid DESC LIMIT 25')
+      .all(projectId) as {record:string}[];
+    return rows.map(row => JSON.parse(row.record));
+  }
+
+  saveAppBuild(projectId:string, build:import('../shared/build').AppBuild, source:string) {
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('INSERT INTO app_builds (id, project_id, record) VALUES (?, ?, ?)')
+        .run(build.id,projectId,JSON.stringify(build));
+      this.db.prepare('INSERT INTO build_sources VALUES (?,?)').run(build.id,source);
+      this.db.exec('COMMIT');
+    } catch(e) { this.db.exec('ROLLBACK'); throw e; }
+  }
+
+  checkFeature(id:string,index:number,done:boolean) {
+    const row=this.db.prepare('SELECT record FROM app_builds WHERE id=?').get(id) as {record:string}|undefined;
+    const build:import('../shared/build').AppBuild|undefined=row ? JSON.parse(row.record) : undefined;
+    if(!Number.isInteger(index)||!build?.tasks?.[index]||typeof done!=='boolean') throw Error('Unknown build check.');
+    build.tasks[index].done=done;
+    this.db.prepare('UPDATE app_builds SET record=? WHERE id=?').run(JSON.stringify(build),id);
+  }
+
+  buildSource(projectId:string,id:string) {
+    const row=this.db.prepare('SELECT html FROM build_sources JOIN app_builds ON build_id=id WHERE project_id=? AND id=?')
+      .get(projectId,id) as {html:string}|undefined;
+    return row?.html;
+  }
+
+  buildJournal(projectId:string): import('../shared/build').BuildJournal | undefined {
+    const row=this.db.prepare('SELECT journal FROM build_settings WHERE project_id=?').get(projectId) as {journal:string|null}|undefined;
+    return row?.journal ? JSON.parse(row.journal) : undefined;
+  }
+
+  setBuildJournal(projectId:string, journal:import('../shared/build').BuildJournal) {
+    this.db.prepare('INSERT INTO build_settings(project_id,journal) VALUES (?,?) ON CONFLICT(project_id) DO UPDATE SET journal=excluded.journal')
+      .run(projectId,JSON.stringify(journal));
+  }
+
+  buildQuota(projectId:string):import('../shared/build').BuildQuota {
+    const row=this.db.prepare("SELECT daily_limit AS cap, CASE WHEN day=date('now') THEN used ELSE 0 END AS used FROM build_settings WHERE project_id=?")
+      .get(projectId) as {cap:number|null;used:number}|undefined;
+    return {limit:row?.cap ?? null,used:row?.used ?? 0};
+  }
+
+  setBuildLimit(projectId:string,limit:number|null) {
+    if(limit!==null && (!Number.isInteger(limit)||limit<0||limit>10000)) throw Error('Invalid daily call limit.');
+    this.db.prepare('INSERT INTO build_settings(project_id,daily_limit) VALUES (?,?) ON CONFLICT(project_id) DO UPDATE SET daily_limit=excluded.daily_limit')
+      .run(projectId,limit);
+  }
+
+  countBuildRequest(projectId:string) {
+    this.db.prepare('INSERT OR IGNORE INTO build_settings(project_id) VALUES (?)').run(projectId);
+    const result=this.db.prepare(`
+      UPDATE build_settings SET used=CASE WHEN day=date('now') THEN used+1 ELSE 1 END, day=date('now')
+      WHERE project_id=? AND (daily_limit IS NULL OR daily_limit>CASE WHEN day=date('now') THEN used ELSE 0 END)
+    `).run(projectId);
+    if (!result.changes) throw Error('Daily Build call limit reached. Use a template or change the limit in Options.');
   }
 
   loadCanvas(projectId: string): CanvasBoard {

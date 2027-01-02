@@ -1,3 +1,5 @@
+import { CanvasBuildMap } from "./BuildMap";
+import { CompactLog } from './Toolbox';
 import React, { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowRight, Bot, Check, Copy, Globe, GripVertical, Link2, LoaderCircle,
@@ -148,7 +150,7 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
               const [host, model] = e.target.value.split(' / ');
               patch({target: host ? {host,model} : null});
             }}>
-              <option value="">Auto · Local Relay</option>
+              <option value="">Choose an AI for me</option>
               {missing && <option value={selected}>{selected} · unavailable</option>}
               {options.map(name => <option key={name}>{name}</option>)}
             </select>
@@ -175,7 +177,7 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
               : result ? <><strong>{result.label}{result.clipped && ' · truncated'}</strong>{result.text}</>
               : c.kind === 'web' ? (hasObscura ? 'Capture a public page as plain text. No model call.' :
                 'Install Obscura on PATH and restart Helm. On Windows, keep the bundled DLLs beside obscura.exe.')
-              : !options.length ? 'Add a launcher or connect a worker in Local Relay to start.'
+              : !options.length ? 'Use Connect AI at the top to add an assistant.'
               : source && !excerpt ? 'Add text or run the source card first.'
               : 'One request per run. Only your prompt and any linked excerpt are sent.'}
           </div>
@@ -187,6 +189,7 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
         {c.kind === 'note' ? <span>{c.input.length.toLocaleString()} chars</span> :
           <button className="btn btn-sm btn-primary" disabled={busy || blocked || !c.input.trim()}
             onClick={() => {setPreview(''); setSelection(undefined); void session.run(c.id);}}><Play size={12}/>{c.kind === 'web' ? 'Capture' : 'Run'}</button>}
+        {c.kind === 'note' && <CompactLog input={c.input} onNote={full ? undefined : text => add('note',undefined,text)}/>}
         {result && <button className="btn-icon" title="Copy result" onClick={async () => {
           await navigator.clipboard.writeText(result.text); setCopied(c.id); setTimeout(() => setCopied(''), 1500);
         }}>{copied === c.id ? <Check size={14}/> : <Copy size={14}/>}</button>}
@@ -208,6 +211,7 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
           title={unavailable ? 'Open a Local Relay project for agent cards' : 'Add ' + labels[kind]}>
           <Icon size={14}/>{labels[kind]}</button>;
       })}
+      <CanvasBuildMap key={project.id} id={project.id}/>
       <span className="desk-status">{error ? 'Save failed' : full ? 'Card limit reached' : running.size ? running.size + ' working' : saving ? 'Saving…' : 'Saved locally'}</span>
       <button className="btn-icon" title="Zoom out" onClick={() => zoomAt(zoom-0.1)}><Minus size={15}/></button>
       <button className="btn btn-sm" title="Actual size" onClick={() => zoomAt(1)}>{Math.round(zoom*100)}%</button>
@@ -225,13 +229,13 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
       }}>
       {!cards.length && <div className="desk-empty">
         <div><StickyNote/><ArrowRight size={15}/><Bot/><ArrowRight size={15}/><Globe/></div>
-        <h2>Build a workspace for {project.name}</h2>
-        <p>Start with a note or capture a web page.{project.relayOnly && ' Link it to an agent to share a short excerpt.'}</p>
+        <h2>Your canvas for {project.name}</h2>
+        <p>Gather notes and web pages here.{project.relayOnly && ' Link a card to an AI when you want help.'}</p>
         <button className="btn btn-primary" onClick={() => add('note')}><Plus size={14}/> New note</button>
       </div>}
       <div className="desk-world" style={{transform:'translate('+x+'px,'+y+'px) scale('+zoom+')'}}>
         <svg width="1" height="1" style={{overflow:'visible',pointerEvents:'none'}} aria-hidden>
-          <defs><marker id="canvas-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="#78cbbd" d="M0 0L10 5L0 10Z"/></marker></defs>
+          <defs><marker id="canvas-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path fill="var(--ink-secondary)" d="M0 0L10 5L0 10Z"/></marker></defs>
           {cards.map(c => {
             const s = cards.find(parent => parent.id === c.source);
             if (!s) return null;
@@ -241,20 +245,20 @@ export function ProjectCanvas({project, agents}: {project: ProjectRecord; agents
               const y1 = s.y + (dir > 0 ? H : 0), y2 = c.y + (dir > 0 ? 0 : H);
               const mid = (y1+y2)/2;
               return <path key={c.id} d={`M ${x1} ${y1} C ${x1} ${mid}, ${x2} ${mid}, ${x2} ${y2}`}
-                fill="none" stroke="#78cbbd" strokeWidth={2} markerEnd="url(#canvas-arrow)"/>;
+                fill="none" stroke="var(--ink-secondary)" strokeWidth={2} markerEnd="url(#canvas-arrow)"/>;
             }
             const dir = c.x >= s.x ? 1 : -1;
             const x1 = s.x + (dir > 0 ? W : 0), x2 = c.x + (dir > 0 ? 0 : W);
             const y1 = s.y + H/2, y2 = c.y + H/2;
             const dx = dir * Math.max(32, Math.abs(x2-x1)/2);
             return <path key={c.id} d={`M ${x1} ${y1} C ${x1+dx} ${y1}, ${x2-dx} ${y2}, ${x2} ${y2}`}
-              fill="none" stroke="#78cbbd" strokeWidth={2} markerEnd="url(#canvas-arrow)"/>;
+              fill="none" stroke="var(--ink-secondary)" strokeWidth={2} markerEnd="url(#canvas-arrow)"/>;
           })}
         </svg>
         {cards.filter(c => c.id !== focus).map(cardView)}
       </div>
       {focus && <div className="desk-overlay">{cards.filter(c => c.id === focus).map(cardView)}</div>}
     </div>
-    <footer>Drag the background to pan · Scroll to zoom · Drag the grip to arrange cards{project.relayOnly && ' · Links share up to 2,400 characters'}</footer>
+    <footer>Drag to move around · Scroll to zoom{project.relayOnly && ' · Links share up to 2,400 characters'}</footer>
   </section>;
 }

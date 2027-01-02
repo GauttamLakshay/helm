@@ -6,11 +6,14 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const outDir = path.join(root, 'dist-electron');
 fs.mkdirSync(outDir, { recursive: true });
+fs.copyFileSync(path.join(root,'src/backend/site-runtime.cjs'),path.join(outDir,'site-runtime.cjs'));
 
 const externalModules = [
   'electron',
   'ws',
   'typescript',
+  '@vscode/tree-sitter-wasm',
+  'ccusage',
   '@openai/codex-sdk',
   '@anthropic-ai/claude-agent-sdk',
   '@anthropic-ai/sdk',

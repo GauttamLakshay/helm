@@ -52,7 +52,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({ projectId, memory, hea
                 <option value="summary">Summary</option>
               </select>
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 12, color: 'var(--ink-secondary)', whiteSpace: 'nowrap', cursor: 'pointer' }}>
-                <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} style={{ accentColor: '#d4d4d8' }} />
+                <input type="checkbox" checked={pinned} onChange={(e) => setPinned(e.target.checked)} style={{ accentColor: '#d4d4d4' }} />
                 Pin
               </label>
             </div>
@@ -78,7 +78,7 @@ export const MemoryPanel: React.FC<MemoryPanelProps> = ({ projectId, memory, hea
               <div key={m.id} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4, flexWrap: 'wrap', gap: 6 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 7, flexWrap: 'wrap' }}>
-                    {m.pinned && <Pin size={11} color="#a1a1aa" />}
+                    {m.pinned && <Pin size={11} color="var(--ink-secondary)" />}
                     <span style={{ fontWeight: 500, fontSize: 12.5 }}>{m.title}</span>
                     <span className="tag">{m.category}</span>
                     {h?.stale && (

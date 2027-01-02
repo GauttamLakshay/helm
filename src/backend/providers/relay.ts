@@ -122,7 +122,7 @@ export class LocalRelay implements ProviderAdapter {
         if (current.access === 'off') throw new Error('Project access revoked.');
         if (profile && route) {
           if (!current.profiles.some(p => p.id === profile.id)) throw new Error('Launch approval revoked.');
-          const result = await runInstalled(profile, route.model, job.prompt, req.workspacePath, signal, this.ggufScript);
+          const result = await runInstalled(profile, route.model, job.prompt, req.workspacePath, signal, this.ggufScript, req.maxOutputTokens);
           return {
             text: this.security.redact(result.text).text, sessionId: null, usageAvailable: false,
             simulated: false, inputTokens: null, outputTokens: null, cachedInputTokens: null,

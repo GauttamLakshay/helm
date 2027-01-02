@@ -1,3 +1,4 @@
+import { hasGrammar, parseSymbols } from './syntax';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -34,7 +35,7 @@ const MODE_BUDGETS: Record<Exclude<CollaborationMode, 'auto'>, ModeBudget> = {
   maximum_quality: { maxSlices: 14, maxContextTokens: 15000, maxMemory: 10, includeDependencySignatures: true },
 };
 
-const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.go', '.rs']);
+export const CODE_EXTENSIONS = new Set(['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs', '.py', '.go', '.rs']);
 
 type TsModule = typeof import('typescript');
 let cachedTs: TsModule | null | undefined;
@@ -57,7 +58,7 @@ function sha16(text: string): string {
 /**
  * AST-aware Context Compiler (Helm 2.0 core USP).
  * Builds the smallest sufficient context packet using real TypeScript AST symbol extraction
- * (plus deterministic lexical fallbacks for Python/Go/Rust), content-hash invalidation,
+ * (plus bundled Tree-sitter grammars for Python/Go/Rust and a lexical fallback), content-hash invalidation,
  * duplicate chunk elimination, and dependency signature inclusion.
  */
 export class ContextCompiler {
@@ -79,17 +80,22 @@ export class ContextCompiler {
       return { symbols: [], cacheHit: false, invalidated: false, astUsed: false };
     }
 
+    // Version the cache so a lexical result never masks a newly available grammar.
+    const grammar = hasGrammar(ext);
+    const isJS = ['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'].includes(ext);
+    const engine = grammar ? 'tree-v1' : isJS && loadTypeScript() ? 'ts' : 'text';
+    const cacheHash = engine + ':' + fileHash;
     const mem = this.memCache.get(relPath);
-    if (mem && mem.hash === fileHash) {
-      return { symbols: mem.symbols, cacheHit: true, invalidated: false, astUsed: true };
+    if (mem && mem.hash === cacheHash) {
+      return { symbols: mem.symbols, cacheHit: true, invalidated: false, astUsed: engine !== 'text' };
     }
-    const invalidated = Boolean(mem && mem.hash !== fileHash);
+    const invalidated = Boolean(mem && mem.hash !== cacheHash);
 
     if (this.store) {
-      const persisted = this.store.getIndexedSymbols(relPath, fileHash);
+      const persisted = this.store.getIndexedSymbols(relPath, cacheHash);
       if (persisted) {
-        this.memCache.set(relPath, { hash: fileHash, symbols: persisted });
-        return { symbols: persisted, cacheHit: true, invalidated, astUsed: true };
+        this.memCache.set(relPath, { hash: cacheHash, symbols: persisted });
+        return { symbols: persisted, cacheHit: true, invalidated, astUsed: engine !== 'text' };
       }
     }
 
@@ -103,7 +109,11 @@ export class ContextCompiler {
 
     let symbols: IndexedSymbol[] = [];
     let astUsed = false;
-    if (['.ts', '.tsx', '.js', '.jsx', '.mjs', '.cjs'].includes(ext)) {
+    const parsed = grammar ? parseSymbols(ext, relPath, fileHash, content) : null;
+    if (parsed) {
+      symbols = parsed;
+      astUsed = true;
+    } else if (isJS) {
       const ts = loadTypeScript();
       if (ts) {
         symbols = extractTypeScriptAstSymbols(ts, relPath, fileHash, content);
@@ -118,8 +128,8 @@ export class ContextCompiler {
     }
 
     if (invalidated && this.store) this.store.deleteIndexedSymbols(relPath);
-    this.memCache.set(relPath, { hash: fileHash, symbols });
-    this.store?.saveIndexedSymbols(relPath, fileHash, symbols);
+    this.memCache.set(relPath, { hash: cacheHash, symbols });
+    this.store?.saveIndexedSymbols(relPath, cacheHash, symbols);
 
     return { symbols, cacheHit: false, invalidated, astUsed };
   }

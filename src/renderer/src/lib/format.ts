@@ -33,20 +33,20 @@ export function formatDuration(startIso: string | null, endIso: string | null): 
 export function statusColor(status: TaskStatus | RunStatus): string {
   switch (status) {
     case 'running':
-      return '#60a5fa';
+      return 'var(--status-active)';
     case 'completed':
-      return '#34d399';
+      return 'var(--status-ok)';
     case 'awaiting_approval':
     case 'paused':
       return '#e5a93c';
     case 'failed':
       return '#ef6b73';
     case 'cancelled':
-      return '#52525b';
+      return 'var(--ink-faint)';
     case 'pending':
     case 'idle':
     default:
-      return '#71717a';
+      return 'var(--ink-muted)';
   }
 }
 

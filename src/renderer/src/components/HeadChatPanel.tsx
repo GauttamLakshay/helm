@@ -4,7 +4,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronRight,
-  Cpu,
+  Bot, BookOpen, Bug, Lightbulb, SlidersHorizontal,
   Plus,
   ShieldAlert,
   Sparkles,
@@ -21,9 +21,13 @@ import type {
   ProviderId,
   TaskCategory,
 } from '@shared/types';
+import type { ConnectionStatus } from './RelayPanel';
+import { HelmEmblem } from './HelmEmblem';
 import { formatTokens, formatUsd } from '../lib/format';
 
 interface HeadChatPanelProps {
+  connection?: ConnectionStatus;
+  onOpenTeam: () => void;
   agents: AgentConfig[];
   headState: HeadStateSnapshot | null;
   maxDelegationRounds: number;
@@ -45,7 +49,7 @@ const MODE_LABELS: Array<{ value: CollaborationMode; label: string }> = [
 ];
 
 export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
-  agents,
+  agents, onOpenTeam, connection,
   headState,
   maxDelegationRounds,
   onChangeMaxRounds,
@@ -55,6 +59,8 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
   onAnalyze,
   onFeedback,
 }) => {
+  const editor = useRef<HTMLTextAreaElement>(null);
+  const [options,setOptions] = useState(false);
   const [draft, setDraft] = useState('');
   const [mode, setMode] = useState<CollaborationMode>('balanced');
   const [autoVerify, setAutoVerify] = useState(false);
@@ -69,7 +75,14 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
   const messages = headState?.messages ?? [];
   const activeHeadId = headState?.headAgentId ?? agents.find((a) => a.enabled)?.id ?? '';
   const activeHead = agents.find((a) => a.id === activeHeadId) ?? null;
-  const specialistCount = (headState?.specialists ?? agents.filter((a) => a.id !== activeHeadId)).filter((a) => a.enabled).length;
+  const isRelay = activeHead?.providerId === 'relay';
+  const paused = isRelay && connection?.off;
+  const empty = messages.length === 0 && !sending;
+  const starters = [
+    {title:'Explain this project', icon:BookOpen, text:'Explain what this project does in plain language and show me where to start.'},
+    {title:'Plan a feature', icon:Lightbulb, text:'Help me plan this feature step by step: '},
+    {title:'Fix a bug', icon:Bug, text:'Help me find and fix this problem: '},
+  ];
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
@@ -79,18 +92,19 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
     setExpandedCards((prev) => ({ ...prev, [taskId]: !prev[taskId] }));
   };
 
-  const handleSend = async (customText?: string) => {
-    const text = (customText ?? draft).trim();
-    if (!text || sending) return;
+  const handleSend = async () => {
+    const text = draft.trim();
+    if (!text || sending || paused) return;
     setError(null);
     setPreviewDecision(null);
     setSending(true);
-    if (!customText) setDraft('');
+    setDraft('');
+    setOptions(false);
     try {
       await onSendMessage(text, mode, autoVerify);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
-      if (!customText) setDraft(text);
+      setDraft(text);
     } finally {
       setSending(false);
     }
@@ -239,102 +253,20 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
   };
 
   return (
-    <div className="head-shell">
-      <div className="head-toolbar">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0, flexWrap: 'wrap' }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <Cpu size={13} color="var(--ink-secondary)" />
-            <span className="eyebrow">Head AI</span>
-          </div>
-          <select
-            data-select="head-agent"
-            className="select"
-            style={{ width: 'auto', minWidth: 210, height: 28, padding: '0 8px', fontSize: 12 }}
-            value={activeHeadId}
-            disabled={switching || agents.length === 0}
-            onChange={(e) => void handleSwitchHead(e.target.value)}
-          >
-            {agents.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.name} — {a.providerId} ({a.model})
-              </option>
-            ))}
-          </select>
-          <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-            {specialistCount} specialist{specialistCount === 1 ? '' : 's'} callable
-          </span>
+    <div className={'head-shell' + (empty ? ' chat-start' : '')}>
+      {!empty && <div className="chat-actions">
+        <button className="btn btn-ghost" disabled={sending} onClick={() => void onNewSession()}><Plus size={15}/> New chat</button>
+      </div>}
+      {empty ? (
+        <div className="chat-intro">
+          <HelmEmblem/>
+          <h1>{activeHead ? 'What would you like to build?' : 'Choose your first assistant'}</h1>
+          {isRelay && connection && !paused && !connection.channels.includes(activeHead.model) &&
+            <p>Connect an AI for automatic replies, or copy and paste from your usual chat.</p>}
+          {!activeHead && <button className="btn btn-primary" onClick={onOpenTeam}>Set up your team</button>}
         </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <label
-            style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11, color: 'var(--ink-muted)' }}
-            title="Configurable max Head AI delegation rounds per message (1–20)"
-          >
-            Rounds
-            <input
-              type="number"
-              min={1}
-              max={20}
-              value={maxDelegationRounds}
-              onChange={(e) => {
-                const v = Math.max(1, Math.min(20, Number(e.target.value) || 1));
-                void onChangeMaxRounds(v);
-              }}
-              className="input mono"
-              style={{ width: 46, height: 28, padding: '0 6px', fontSize: 11.5, textAlign: 'center' }}
-            />
-          </label>
-          <select
-            className="select"
-            style={{ width: 'auto', height: 28, padding: '0 8px', fontSize: 12 }}
-            value={mode}
-            onChange={(e) => setMode(e.target.value as CollaborationMode)}
-            title="Collaboration mode (advisory guidance for Head AI)"
-          >
-            {MODE_LABELS.map((m) => (
-              <option key={m.value} value={m.value}>
-                {m.label}
-              </option>
-            ))}
-          </select>
-          <button
-            className="btn btn-sm btn-ghost"
-            onClick={() => void onNewSession()}
-            disabled={sending}
-            title="Start a fresh Head AI session"
-          >
-            <Plus size={13} /> New chat
-          </button>
-        </div>
-      </div>
-
-      <div className="head-stream">
-        {messages.length === 0 ? (
-          <div className="head-empty">
-            <h2 style={{ margin: '0 0 8px', fontSize: 19, fontWeight: 600, letterSpacing: '-0.02em', color: 'var(--ink-primary)' }}>
-              {activeHead ? `Work directly with ${activeHead.name}` : 'Select a Head AI to start'}
-            </h2>
-            <p style={{ margin: '0 0 20px', maxWidth: 480, fontSize: 13, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-              {activeHead?.providerId === 'relay' ? 'Send your message. Open Local Relay in the top bar to exchange prompts with any chat, or run a local worker for automatic replies.' : 'One main conversation. Your Head AI decides when to solve tasks solo to save tokens and when to delegate scoped context packets to specialist agents. No extra paid orchestrator sits in between.'}
-            </p>
-            <div className="head-starters">
-              {[
-                'Summarize the main entry points and modules in this workspace',
-                'Review the repository for security risks and delegate a specialist audit',
-                'Run a parallel architecture and review check across key files',
-              ].map((prompt) => (
-                <button
-                  key={prompt}
-                  className="head-starter-btn"
-                  onClick={() => void handleSend(prompt)}
-                  disabled={sending || !activeHead}
-                >
-                  {prompt}
-                </button>
-              ))}
-            </div>
-          </div>
-        ) : (
+      ) : (
+        <div className="head-stream">
           <div className="head-messages">
             {messages.map((m) => {
               if (m.role === 'system') {
@@ -361,16 +293,14 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
                 <div key={m.id} className="head-row-assistant">
                   <div className="head-assistant-meta">
                     <span style={{ fontWeight: 600, color: 'var(--ink-primary)' }}>{agentLabel}</span>
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
-                      {m.providerId} · {m.model}
-                    </span>
                     {m.simulated && (
                       <span className="tag" style={{ fontSize: 10, padding: '1px 6px' }}>
                         Simulated
                       </span>
                     )}
-                    <span className="mono" style={{ fontSize: 11, color: 'var(--ink-faint)', marginLeft: 'auto' }}>
-                      {m.inputTokens !== null
+                    <details className="chat-details">
+                      <summary>Reply details</summary>
+                      {m.providerId} · {m.model} · {m.inputTokens !== null
                         ? `${formatTokens(m.inputTokens)} in · ${formatTokens(m.outputTokens ?? 0)} out`
                         : 'Usage unavailable'}
                       {m.reportedCostUsd !== null
@@ -378,7 +308,7 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
                         : m.estimatedCostUsd !== null
                           ? ` · ~${formatUsd(m.estimatedCostUsd)}`
                           : ''}
-                    </span>
+                    </details>
                   </div>
 
                   {m.delegations.length > 0 && (
@@ -406,12 +336,10 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
                   )}
 
                   {m.advisory && (
-                    <div className="head-advisory-note">
-                      <Sparkles size={11} />
-                      <span>
-                        Advisory: {m.advisory.action} ({m.advisory.recommendedMode}) — {m.advisory.reason}
-                      </span>
-                    </div>
+                    <details className="chat-details">
+                      <summary>How the team was chosen</summary>
+                      {m.advisory.action} ({m.advisory.recommendedMode}) — {m.advisory.reason}
+                    </details>
                   )}
                 </div>
               );
@@ -422,22 +350,21 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
                 <div className="head-assistant-meta">
                   <span className="status-dot pulse" style={{ background: 'var(--status-active)' }} />
                   <span style={{ color: 'var(--ink-secondary)', fontSize: 12 }}>
-                    {activeHead?.name ?? 'Head AI'} is thinking and deciding whether to delegate…
+                    {connection?.manual ? 'Click Add reply at the top to copy the prompt and bring back your answer.' : (activeHead?.name ?? 'Your assistant') + ' is working…'}
                   </span>
                 </div>
               </div>
             )}
             <div ref={endRef} />
           </div>
-        )}
-      </div>
-
+        </div>
+      )}
       <div className="head-composer-wrap">
         {previewDecision && (
           <div className="head-preview-bar">
             <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontSize: 12 }}>
               <Sparkles size={12} color="var(--ink-secondary)" />
-              <span style={{ fontWeight: 500 }}>Advisory:</span>
+              <span style={{ fontWeight: 500 }}>Suggestion:</span>
               <span className="mono" style={{ fontSize: 11 }}>
                 {previewDecision.action} · {previewDecision.recommendedMode}
               </span>
@@ -449,6 +376,7 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
           </div>
         )}
 
+        {paused && <div className="head-error-bar">Choose AI paused at the top to turn replies back on.</div>}
         {error && (
           <div className="head-error-bar">
             <ShieldAlert size={13} />
@@ -460,11 +388,9 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
           <textarea
             data-input="head-composer"
             className="composer-textarea"
-            placeholder={
-              activeHead
-                ? `Message ${activeHead.name}… (Head AI decides solo vs specialist delegation)`
-                : 'Configure an agent first to start chatting'
-            }
+            ref={editor}
+            aria-label="Message"
+            placeholder={activeHead ? 'Describe your idea or ask a question…' : 'Add an assistant to start chatting'}
             value={draft}
             disabled={sending || !activeHead}
             onChange={(e) => setDraft(e.target.value)}
@@ -476,42 +402,44 @@ export const HeadChatPanel: React.FC<HeadChatPanelProps> = ({
             }}
           />
           <div className="composer-footer">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-              <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, color: 'var(--ink-secondary)', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  checked={autoVerify}
-                  onChange={(e) => setAutoVerify(e.target.checked)}
-                />
-                Verify after reply
-              </label>
-              <button
-                className="btn btn-sm btn-ghost"
-                disabled={!draft.trim() || sending}
-                onClick={() => void handleAnalyzeClick()}
-                title="Preview advisory routing decision without spending tokens"
-              >
-                Analyze
-              </button>
-            </div>
-
-            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-              <span className="mono" style={{ fontSize: 10.5, color: 'var(--ink-faint)' }}>
-                Ctrl+Enter
-              </span>
-              <button
-                data-action="head-send"
-                className="btn btn-primary btn-sm"
-                disabled={!draft.trim() || sending || !activeHead}
-                onClick={() => void handleSend()}
-              >
-                <ArrowUp size={13} strokeWidth={2.2} />
-                {sending ? 'Working…' : 'Send'}
-              </button>
-            </div>
+            <label className="chat-lead">
+              <Bot size={17}/>
+              <select aria-label="Main assistant" title="Choose who leads this chat" data-select="head-agent"
+                value={activeHeadId} disabled={switching || sending || !agents.length}
+                onChange={e => void handleSwitchHead(e.target.value)}>
+                {!agents.length && <option value="">No assistant</option>}
+                {agents.map(a => <option key={a.id} value={a.id} disabled={!a.enabled}>{a.name}{!a.enabled && ' (off)'}</option>)}
+              </select>
+              <ChevronDown size={13}/>
+            </label>
+            <button className="btn btn-ghost chat-options-toggle" aria-expanded={options} onClick={() => setOptions(!options)}>
+              <SlidersHorizontal size={14}/> Options{autoVerify && ' · Checks on'}
+            </button>
+            <button data-action="head-send" className="btn btn-primary chat-send" title="Send (Ctrl+Enter)"
+              disabled={!draft.trim() || sending || !activeHead || paused} onClick={() => void handleSend()}>
+              {sending ? 'Working…' : 'Send'} <ArrowUp size={16} strokeWidth={2.2}/>
+            </button>
           </div>
+          {options && <div className="chat-options">
+            <label>Work style
+              <select className="select" value={mode} onChange={e => setMode(e.target.value as CollaborationMode)}>
+                {MODE_LABELS.map(m => <option key={m.value} value={m.value}>{m.label}</option>)}
+              </select>
+            </label>
+            <label title="How many times your main assistant can ask the team for help per message">Max team rounds
+              <input className="input" type="number" min={1} max={20} value={maxDelegationRounds}
+                onChange={e => void onChangeMaxRounds(Math.max(1, Math.min(20, Number(e.target.value) || 1)))}/>
+            </label>
+            <label><input type="checkbox" checked={autoVerify} onChange={e => setAutoVerify(e.target.checked)}/> Run project checks after replies</label>
+            <button className="btn btn-sm" disabled={!draft.trim() || sending} onClick={() => void handleAnalyzeClick()}>Preview team plan</button>
+          </div>}
         </div>
       </div>
+      {empty && activeHead && <div className="chat-starters" style={{visibility: draft ? 'hidden' : 'visible'}}>
+        {starters.map(({title,icon:Icon,text}) => <button key={title} onClick={() => {
+          setDraft(text); editor.current?.focus();
+        }}><Icon size={15}/>{title}</button>)}
+      </div>}
     </div>
   );
 };

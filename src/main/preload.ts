@@ -3,6 +3,17 @@ import type { HelmAPI } from '../shared/ipc';
 import type { TimelineEvent } from '../shared/types';
 
 const api: HelmAPI = {
+  codeMap: id => ipcRenderer.invoke('helm:codeMap', id),
+  localUsage: host => ipcRenderer.invoke('helm:localUsage', host),
+  summarizeLog: input => ipcRenderer.invoke('helm:summarizeLog', input),
+  checkFeature:(id,index,done)=>ipcRenderer.invoke('helm:checkFeature',id,index,done),
+  buildLimit:(id,limit)=>ipcRenderer.invoke('helm:buildLimit',id,limit),
+  previewDraft:(id,build,design,phone)=>ipcRenderer.invoke('helm:previewDraft',id,build,design,phone),
+  renderBuild:(id,build,design,phone)=>ipcRenderer.invoke('helm:renderBuild',id,build,design,phone),
+  buildState: id => ipcRenderer.invoke('helm:buildState', id),
+  buildApp: (id,request) => ipcRenderer.invoke('helm:buildApp',id,request),
+  stopBuild: id => ipcRenderer.invoke('helm:stopBuild',id),
+  openBuild: (id,build,action) => ipcRenderer.invoke('helm:openBuild',id,build,action),
   loadCanvas: id => ipcRenderer.invoke('helm:loadCanvas', id),
   saveCanvas: (id, board) => ipcRenderer.invoke('helm:saveCanvas', id, board),
   capturePage: (id, url, format) => ipcRenderer.invoke('helm:capturePage', id, url, format),

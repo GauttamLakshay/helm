@@ -271,7 +271,7 @@ export const WorkflowGraph: React.FC<WorkflowGraphProps> = ({
         <div className="surface" style={{ padding: '12px 15px' }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', marginBottom: 6 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <Cpu size={13} color="#a1a1aa" />
+              <Cpu size={13} color="var(--ink-secondary)" />
               <span style={{ fontSize: 12.5, fontWeight: 600 }}>Adaptive decision</span>
               <span className={`tag ${lastDecision.action === 'delegate' || lastDecision.action === 'escalate' ? 'tag-ok' : lastDecision.action === 'deny_budget' ? 'tag-err' : ''}`}>
                 {lastDecision.action.replace('_', ' ')}
@@ -344,7 +344,7 @@ export const WorkflowGraph: React.FC<WorkflowGraphProps> = ({
         <div className="surface-flush">
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', padding: '10px 15px', borderBottom: '1px solid var(--border-subtle)' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
-              {lastVerification.allPassed ? <ShieldCheck size={14} color="#34d399" /> : <XCircle size={14} color="#ef6b73" />}
+              {lastVerification.allPassed ? <ShieldCheck size={14} color="var(--status-ok)" /> : <XCircle size={14} color="#ef6b73" />}
               <span style={{ fontSize: 12.5, fontWeight: 600 }}>Evidence-based verification</span>
             </div>
             <span className={`tag ${lastVerification.allPassed ? 'tag-ok' : 'tag-err'}`}>
@@ -411,7 +411,7 @@ export const WorkflowGraph: React.FC<WorkflowGraphProps> = ({
           <div className="progress-track" style={{ marginBottom: 12 }}>
             <div
               className="progress-fill"
-              style={{ width: `${pct}%`, background: activeRun.status === 'failed' ? 'var(--status-err)' : '#e4e4e7' }}
+              style={{ width: `${pct}%`, background: activeRun.status === 'failed' ? 'var(--status-err)' : '#e4e4e4' }}
             />
           </div>
         )}
@@ -435,9 +435,9 @@ export const WorkflowGraph: React.FC<WorkflowGraphProps> = ({
                   <div
                     className="step-index"
                     style={{
-                      borderColor: task.status === 'completed' ? 'rgba(52,211,153,0.4)' : task.status === 'running' ? 'rgba(96,165,250,0.5)' : 'var(--border-default)',
-                      background: task.status === 'completed' ? 'rgba(52,211,153,0.1)' : 'transparent',
-                      color: task.status === 'completed' ? '#34d399' : 'var(--ink-secondary)',
+                      borderColor: task.status === 'completed' ? 'rgba(255,255,255,0.4)' : task.status === 'running' ? 'rgba(255,255,255,0.5)' : 'var(--border-default)',
+                      background: task.status === 'completed' ? 'rgba(255,255,255,0.1)' : 'transparent',
+                      color: task.status === 'completed' ? 'var(--status-ok)' : 'var(--ink-secondary)',
                     }}
                   >
                     {task.status === 'completed' ? <Check size={12} strokeWidth={2.2} /> : idx + 1}

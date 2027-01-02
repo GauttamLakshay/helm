@@ -14,7 +14,7 @@ export const launchSpec = z.object({
 
 // Resolve once at setup. Never search the project folder when a task arrives.
 export function findProgram(host: string): string | undefined {
-  const name = ({obscura:'obscura',codex:'codex',claude:'claude',antigravity:'agy',gguf:process.platform === 'win32' ? 'python' : 'python3'} as Record<string,string>)[host];
+  const name = ({rtk:'rtk',obscura:'obscura',codex:'codex',claude:'claude',antigravity:'agy',gguf:process.platform === 'win32' ? 'python' : 'python3'} as Record<string,string>)[host];
   if (typeof name !== 'string') return;
   for (const dir of (process.env.PATH ?? '').split(path.delimiter)) {
     if (!path.isAbsolute(dir)) continue;
@@ -29,7 +29,7 @@ export function findProgram(host: string): string | undefined {
 }
 
 export function runInstalled(profile: LaunchProfile, model: string, prompt: string,
-  cwd: string, signal: AbortSignal, ggufScript: string): Promise<{text:string; reportedModel:string|null}> {
+  cwd: string, signal: AbortSignal, ggufScript: string, maxOutput = 1024): Promise<{text:string; reportedModel:string|null}> {
   signal.throwIfAborted();
   if (!profile.models.includes(model) || !path.isAbsolute(profile.executable)) throw new Error('Unapproved launch target.');
   const agy = profile.host === 'antigravity';
@@ -39,7 +39,7 @@ export function runInstalled(profile: LaunchProfile, model: string, prompt: stri
   if (agy) args = ['-p',prompt,'--model',model,'--output-format','json','--sandbox','--mode','plan','--print-timeout','120s'];
   if (profile.host === 'gguf') {
     if (!profile.ggufPath || !ggufScript) throw new Error('Missing GGUF model or helper.');
-    args = ['-I', ggufScript, profile.ggufPath];
+    args = ['-I', ggufScript, profile.ggufPath, '--max-output', String(Math.min(3800,maxOutput))];
   }
   const env = Object.fromEntries(Object.entries(process.env).filter(([key]) =>
     /^(PATH|PATHEXT|HOME|USER|USERNAME|USERPROFILE|SYSTEMROOT|WINDIR|APPDATA|LOCALAPPDATA|TMPDIR|TEMP|TMP|LANG|LC_ALL|XDG_CONFIG_HOME|XDG_DATA_HOME|XDG_RUNTIME_DIR)$/i.test(key)));

@@ -1,3 +1,4 @@
+import { initSyntax } from '../backend/syntax';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -751,6 +752,7 @@ async function standaloneDelegate(
 
 async function main(): Promise<void> {
   if (!fs.existsSync(WORKSPACE_ROOT)) fs.mkdirSync(WORKSPACE_ROOT, { recursive: true });
+  await initSyntax();
   const svc = new HelmService(DEFAULT_DB_PATH, new EnvOnlyVault());
   const fullOutputs = new Map<string, string>();
   const activeWaits = new Map<string | number, AbortController>();

@@ -183,18 +183,18 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 5, minWidth: 0 }}>
-                  {onReorderAgents && <GripVertical size={11} color="#52525b" style={{ flexShrink: 0 }} />}
+                  {onReorderAgents && <GripVertical size={11} color="var(--ink-faint)" style={{ flexShrink: 0 }} />}
                   {(() => {
                     const pStatus = providerStatuses?.[a.providerId];
                     const dotColor = !a.enabled
-                      ? '#52525b'
+                      ? 'var(--ink-faint)'
                       : pStatus === 'connected'
-                        ? '#34d399'
+                        ? 'var(--status-ok)'
                         : pStatus === 'unconfigured'
                           ? '#e5a93c'
                           : pStatus === 'unavailable' || pStatus === 'error'
                             ? '#ef6b73'
-                            : '#71717a';
+                            : 'var(--ink-muted)';
                     const dotTitle = !a.enabled
                       ? 'Disabled'
                       : pStatus
@@ -384,7 +384,7 @@ export const AgentConfigDrawer: React.FC<AgentConfigDrawerProps> = ({
                             permissions: { ...editing.permissions, [key]: e.target.checked },
                           })
                         }
-                        style={{ accentColor: '#d4d4d8' }}
+                        style={{ accentColor: '#d4d4d4' }}
                       />
                       <span>{label}</span>
                     </label>

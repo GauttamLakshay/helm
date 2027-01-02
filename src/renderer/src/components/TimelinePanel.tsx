@@ -63,7 +63,7 @@ export const TimelinePanel: React.FC<TimelinePanelProps> = ({ agents, tasks, han
                 <div key={h.id} style={{ padding: '12px 16px', borderBottom: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <span style={{ fontWeight: 500, fontSize: 12.5, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-                      {from} <ArrowRight size={12} color="#71717a" /> {to}
+                      {from} <ArrowRight size={12} color="var(--ink-muted)" /> {to}
                     </span>
                     <span className="mono" style={{ fontSize: 11, color: 'var(--ink-muted)' }}>
                       {h.contextTokensEst} tok vs ~{h.baselineTokensEst} raw

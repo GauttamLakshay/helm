@@ -29,11 +29,15 @@ const TEXT_EXTENSIONS = new Set([
 ]);
 
 export class WorkspaceManager {
+  // Reuse content hashes only for the visible map. Ordinary context and change
+  // scans always read current bytes, even if a tool preserved file timestamps.
+  private mapHashes = new Map<string, { stamp:string; hash:string }>();
   constructor(private readonly security: SecurityGuard) {}
 
-  scanFiles(workspacePath: string, maxFiles = 200): WorkspaceFileInfo[] {
+  scanFiles(workspacePath: string, maxFiles = 200, codeOnly?: ReadonlySet<string>): WorkspaceFileInfo[] {
     if (!fs.existsSync(workspacePath)) return [];
     const results: WorkspaceFileInfo[] = [];
+    const nextHashes = new Map<string, { stamp:string; hash:string }>();
 
     const walk = (dir: string) => {
       if (results.length >= maxFiles) return;
@@ -52,13 +56,17 @@ export class WorkspaceManager {
           walk(full);
         } else if (entry.isFile()) {
           try {
+            if (codeOnly && !codeOnly.has(path.extname(full).toLowerCase())) continue;
             const stat = fs.statSync(full);
             if (stat.size > 512 * 1024) continue;
             const rel = path.relative(workspacePath, full).replace(/\\/g, '/');
             const sensitive = this.security.isSensitivePath(rel);
-            const hash = sensitive
-              ? 'sensitive'
+            if (codeOnly && sensitive) continue;
+            const stamp = [stat.ino, stat.size, stat.mtimeMs, stat.ctimeMs].join(':');
+            const previous = codeOnly && this.mapHashes.get(full);
+            const hash = sensitive ? 'sensitive' : previous?.stamp === stamp ? previous.hash
               : crypto.createHash('sha256').update(fs.readFileSync(full)).digest('hex').slice(0, 16);
+            if (codeOnly) nextHashes.set(full, {stamp, hash});
             results.push({
               path: rel,
               sizeBytes: stat.size,
@@ -74,6 +82,7 @@ export class WorkspaceManager {
     };
 
     walk(workspacePath);
+    if (codeOnly) this.mapHashes = nextHashes;
     return results.sort((a, b) => a.path.localeCompare(b.path));
   }
 

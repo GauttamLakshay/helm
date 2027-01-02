@@ -1,20 +1,9 @@
+import { BuildPanel } from './components/BuildPanel';
+import { Toolbox } from './components/Toolbox';
 import React, { useCallback, useEffect, useState } from 'react';
-import {
-  Activity,
-  LayoutDashboard,
-  Brain,
-  Cpu,
-  Eye,
-  FlaskConical,
-  FolderPlus,
-  GitCompareArrows,
-  Layers,
-  Lock,
-  PanelLeft,
-  PanelRight,
-  Radio,
-  Workflow,
-} from 'lucide-react';
+import { ChevronDown, FolderPlus, Layers, Users } from 'lucide-react';
+import { ProjectNav, type TabId } from './components/ProjectNav';
+import { HelmEmblem } from './components/HelmEmblem';
 import type {
   AuditLogEntry,
   HeadStateSnapshot,
@@ -46,11 +35,9 @@ import { SupervisorPanel } from './components/SupervisorPanel';
 import { TimelinePanel } from './components/TimelinePanel';
 import { UsageDashboard } from './components/UsageDashboard';
 import { AgentsCorner } from './components/AgentsCorner';
-import { RelayPanel } from './components/RelayPanel';
+import { RelayPanel, type ConnectionStatus } from './components/RelayPanel';
 import { ProjectCanvas } from './components/ProjectCanvas';
 import { WorkflowGraph } from './components/WorkflowGraph';
-
-type TabId = 'canvas' | 'head' | 'supervisor' | 'workflow' | 'timeline' | 'changes' | 'usage' | 'benchmarks' | 'memory' | 'providers';
 
 export const App: React.FC = () => {
   const [projects, setProjects] = useState<ProjectRecord[]>([]);
@@ -66,7 +53,8 @@ export const App: React.FC = () => {
   const [tab, setTab] = useState<TabId>('head');
   const [showNewProject, setShowNewProject] = useState(false);
   const [showWorkshop, setShowWorkshop] = useState(false);
-  const [showInspector, setShowInspector] = useState(true);
+  const [connection, setConnection] = useState<ConnectionStatus>();
+  const [showInspector, setShowInspector] = useState(false);
   const [credStatuses, setCredStatuses] = useState<ProviderCredentialStatus[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
   const [appInfo, setAppInfo] = useState<{ version: string; platform: string; encryptionBackend: string } | null>(null);
@@ -116,6 +104,7 @@ export const App: React.FC = () => {
     ).then((pairs) => setProviderStatuses(Object.fromEntries(pairs)));
     if (list.length > 0 && !activeProjectId) {
       setActiveProjectId(list[0].id);
+      if(list[0].relayOnly)setTab('build');
       await loadProjectState(list[0].id);
     } else if (list.length === 0) {
       setAuditLogs(await api.listAuditLogs());
@@ -190,7 +179,7 @@ export const App: React.FC = () => {
     setActiveProjectId(created.project.id);
     setProjectState(created);
     setHeadState(await api.getHeadState(created.project.id));
-    setTab('head');
+    setTab(input.preset==='relay' ? 'build' : 'head');
   };
 
   const handleDeleteProject = async (projectId: string) => {
@@ -272,43 +261,28 @@ export const App: React.FC = () => {
   return (
     <div className="app-shell">
       <header className="topbar">
-        <div className="brand">
-          <button
-            data-toggle="workshop"
-            className="btn-icon"
-            onClick={() => setShowWorkshop((v) => !v)}
-            title="Toggle workshop menu (Ctrl+B)"
-            aria-expanded={showWorkshop}
-          >
-            <PanelLeft size={15} color={showWorkshop ? '#ececec' : '#a1a1aa'} />
-          </button>
-          <div className="brand-mark">
-            <Layers size={13} strokeWidth={1.8} />
-          </div>
-          <span>Helm</span>
-          {projectState && (
-            <>
-              <span style={{ color: 'var(--ink-faint)', fontWeight: 400 }}>/</span>
-              <span style={{ color: 'var(--ink-secondary)', fontWeight: 500 }}>{projectState.project.name}</span>
-            </>
-          )}
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+        <button className="brand project-switch" data-toggle="workshop" aria-label="Projects" aria-expanded={showWorkshop}
+          onClick={() => setShowWorkshop(v => !v)} title="Switch or open a project (Ctrl+B)">
+          <Layers size={26} strokeWidth={1.7} className="helm-mark"/>Helm
+          <span className="project-name">{projectState?.project.name ?? 'Projects'}</span><ChevronDown size={14}/>
+        </button>
+        {projectState && <ProjectNav tab={tab} select={setTab} exceptions={supervisorState?.pendingExceptionCount ?? 0}
+          changes={projectState.git.changedFiles.length}/>}
+        <div className="top-actions">
           {projectState && (projectState.project.relayOnly || projectState.agents.some(a => a.providerId === 'relay')) && (
-            <RelayPanel key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
+            <RelayPanel onStatus={setConnection} key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
           )}
           {pendingApprovals > 0 && (
-            <span className="tag tag-warn">
+            <span className="tag tag-warn" title="Approval pending">
               <span className="status-dot pulse" style={{ background: 'var(--status-warn)' }} />
-              {pendingApprovals} approval pending
+              {pendingApprovals} pending
             </span>
           )}
-          {appInfo && (
-            <span className="topbar-meta mono">
-              <Lock size={11} />
-              {appInfo.encryptionBackend === 'os-safestorage' ? 'DPAPI Vault' : appInfo.encryptionBackend}
-            </span>
+          {projectState && tab !== 'providers' && (
+            <button className="btn team-toggle" onClick={() => setShowInspector(v=>!v)}
+              aria-expanded={showInspector} title="Show or hide Agents Corner and team settings">
+              <Users size={15}/> Team
+            </button>
           )}
         </div>
       </header>
@@ -345,54 +319,6 @@ export const App: React.FC = () => {
             />
           )}
 
-          <nav className="tab-strip">
-            <div className="tab-group">
-              <button data-tab="head" className={`tab-btn ${tab === 'head' ? 'active' : ''}`} onClick={() => setTab('head')}>
-                <Cpu size={13} strokeWidth={1.75} /> Head AI
-              </button>
-              <button data-tab="canvas" className={`tab-btn ${tab === 'canvas' ? 'active' : ''}`} onClick={() => setTab('canvas')}>
-                <LayoutDashboard size={13} strokeWidth={1.75} /> Canvas
-              </button>
-              <button data-tab="supervisor" className={`tab-btn ${tab === 'supervisor' ? 'active' : ''}`} onClick={() => setTab('supervisor')}>
-                <Eye size={13} strokeWidth={1.75} /> Supervisor
-                {supervisorState && supervisorState.pendingExceptionCount > 0 && (
-                  <span className="tab-count">{supervisorState.pendingExceptionCount}</span>
-                )}
-              </button>
-              <button data-tab="workflow" className={`tab-btn ${tab === 'workflow' ? 'active' : ''}`} onClick={() => setTab('workflow')}>
-                <Workflow size={13} strokeWidth={1.75} /> Workflow
-              </button>
-              <button data-tab="timeline" className={`tab-btn ${tab === 'timeline' ? 'active' : ''}`} onClick={() => setTab('timeline')}>
-                <Radio size={13} strokeWidth={1.75} /> Activity
-              </button>
-              <button data-tab="changes" className={`tab-btn ${tab === 'changes' ? 'active' : ''}`} onClick={() => setTab('changes')}>
-                <GitCompareArrows size={13} strokeWidth={1.75} /> Changes
-                {projectState && projectState.git.changedFiles.length > 0 && (
-                  <span className="tab-count">{projectState.git.changedFiles.length}</span>
-                )}
-              </button>
-              <button data-tab="usage" className={`tab-btn ${tab === 'usage' ? 'active' : ''}`} onClick={() => setTab('usage')}>
-                <Activity size={13} strokeWidth={1.75} /> Usage
-              </button>
-              <button data-tab="benchmarks" className={`tab-btn ${tab === 'benchmarks' ? 'active' : ''}`} onClick={() => setTab('benchmarks')}>
-                <FlaskConical size={13} strokeWidth={1.75} /> Benchmarks
-              </button>
-              <button data-tab="memory" className={`tab-btn ${tab === 'memory' ? 'active' : ''}`} onClick={() => setTab('memory')}>
-                <Brain size={13} strokeWidth={1.75} /> Memory
-              </button>
-            </div>
-
-            {projectState && tab !== 'providers' && (
-              <button
-                className="btn-icon"
-                title={showInspector ? 'Hide agent panel' : 'Show agent panel'}
-                onClick={() => setShowInspector((v) => !v)}
-              >
-                <PanelRight size={14} color={showInspector ? '#ececec' : '#71717a'} />
-              </button>
-            )}
-          </nav>
-
           <div className={tab === 'canvas' && projectState ? 'stage-body canvas-stage' : 'stage-body'}>
             {bootError && (
               <div className="surface" style={{ maxWidth: 640, margin: '0 auto 16px', borderColor: 'rgba(239,107,115,0.4)', color: '#f49ca1' }}>
@@ -400,8 +326,51 @@ export const App: React.FC = () => {
               </div>
             )}
 
-            {tab === 'providers' ? (
+            {projectState && <div hidden={tab !== 'build'}>
+              <BuildPanel key={projectState.project.id} project={projectState.project} active={tab==='build'}/>
+            </div>}
+            {projectState && <div hidden={tab !== 'head'}>
+                  <HeadChatPanel
+                    key={projectState.project.id}
+                    connection={connection?.projectId === projectState.project.id ? connection : undefined}
+                    onOpenTeam={() => setShowInspector(true)}
+                    agents={projectState.agents}
+                    headState={headState}
+                    maxDelegationRounds={projectState.project.maxDelegationRounds ?? 5}
+                    onChangeMaxRounds={async (rounds) => {
+                      await getBridgeAPI().updateProject(projectState.project.id, { maxDelegationRounds: rounds });
+                      await loadProjectState(projectState.project.id);
+                    }}
+                    onSelectHeadAgent={async (agentId) => {
+                      const next = await getBridgeAPI().setHeadAgent(projectState.project.id, agentId);
+                      setHeadState(next);
+                      await loadProjectState(projectState.project.id);
+                    }}
+                    onSendMessage={async (message, mode, autoVerify) => {
+                      await getBridgeAPI().sendHeadMessage({
+                        projectId: projectState.project.id,
+                        message,
+                        mode,
+                        autoVerify,
+                      });
+                      await loadProjectState(projectState.project.id);
+                    }}
+                    onNewSession={async () => {
+                      const next = await getBridgeAPI().newHeadSession(projectState.project.id);
+                      setHeadState(next);
+                    }}
+                    onAnalyze={(message, mode) =>
+                      getBridgeAPI().evaluateDelegation(projectState.project.id, message, mode)
+                    }
+                    onFeedback={async (pid, model, cat, accepted) => {
+                      await getBridgeAPI().recordRoutingFeedback(projectState.project.id, pid, model, cat, accepted);
+                      setOptimizer(await getBridgeAPI().getOptimizerOverview(projectState.project.id));
+                    }}
+                  />
+            </div>}
+            {(tab === 'head' || tab === 'build') && projectState ? null : tab === 'providers' ? (
               <div className="stage-inner">
+                {!projectState && <button className="btn" style={{alignSelf:'start'}} onClick={()=>setTab('head')}>Back to home</button>}
                 <ProvidersSettings
                   relayOnly={projectState?.project.relayOnly}
                   encryptionBackend={appInfo?.encryptionBackend ?? 'unknown'}
@@ -436,63 +405,20 @@ export const App: React.FC = () => {
               </div>
             ) : !projectState ? (
               <div className="welcome-canvas">
-                <div style={{ width: 40, height: 40, borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid var(--border-default)', display: 'grid', placeItems: 'center', marginBottom: 16 }}>
-                  <Layers size={18} strokeWidth={1.75} color="#ececec" />
-                </div>
-                <h1 style={{ margin: '0 0 8px', fontSize: 22, fontWeight: 600, letterSpacing: '-0.025em', color: 'var(--ink-primary)' }}>
-                  Orchestrate coding agents locally
-                </h1>
-                <p style={{ maxWidth: 440, margin: '0 0 22px', fontSize: 13.5, color: 'var(--ink-secondary)', lineHeight: 1.55 }}>
-                  Open a repository to coordinate AI assistants with Local Relay. Use a local model, a command-line tool or any chat window. No provider API key required.
-                </p>
-                <div style={{ display: 'flex', gap: 10 }}>
-                  <button className="btn btn-primary" style={{ height: 34, padding: '0 16px' }} onClick={() => setShowNewProject(true)}>
-                    <FolderPlus size={14} /> Open workspace
-                  </button>
-                  <button className="btn" style={{ height: 34, padding: '0 16px' }} onClick={() => setTab('providers')}>
-                    Configure providers
-                  </button>
-                </div>
+                <HelmEmblem/>
+                <h1>Welcome to Helm</h1>
+                <p>Choose a project folder to start. An empty folder works for a new idea.</p>
+                <button className="btn btn-primary open-folder" onClick={() => setShowNewProject(true)}>
+                  <FolderPlus size={16}/> Open a project
+                </button>
+                <button className="btn btn-ghost" onClick={() => setTab('providers')}>AI settings</button>
               </div>
             ) : tab === 'canvas' ? (
               <ProjectCanvas key={projectState.project.id} project={projectState.project} agents={projectState.agents} />
             ) : (
               <div className="stage-inner">
-                {tab === 'head' ? (
-                  <HeadChatPanel
-                    agents={projectState.agents}
-                    headState={headState}
-                    maxDelegationRounds={projectState.project.maxDelegationRounds ?? 5}
-                    onChangeMaxRounds={async (rounds) => {
-                      await getBridgeAPI().updateProject(projectState.project.id, { maxDelegationRounds: rounds });
-                      await loadProjectState(projectState.project.id);
-                    }}
-                    onSelectHeadAgent={async (agentId) => {
-                      const next = await getBridgeAPI().setHeadAgent(projectState.project.id, agentId);
-                      setHeadState(next);
-                      await loadProjectState(projectState.project.id);
-                    }}
-                    onSendMessage={async (message, mode, autoVerify) => {
-                      await getBridgeAPI().sendHeadMessage({
-                        projectId: projectState.project.id,
-                        message,
-                        mode,
-                        autoVerify,
-                      });
-                      await loadProjectState(projectState.project.id);
-                    }}
-                    onNewSession={async () => {
-                      const next = await getBridgeAPI().newHeadSession(projectState.project.id);
-                      setHeadState(next);
-                    }}
-                    onAnalyze={(message, mode) =>
-                      getBridgeAPI().evaluateDelegation(projectState.project.id, message, mode)
-                    }
-                    onFeedback={async (pid, model, cat, accepted) => {
-                      await getBridgeAPI().recordRoutingFeedback(projectState.project.id, pid, model, cat, accepted);
-                      setOptimizer(await getBridgeAPI().getOptimizerOverview(projectState.project.id));
-                    }}
-                  />
+                {tab === 'toolbox' ? (
+                  <Toolbox key={projectState.project.id} id={projectState.project.id}/>
                 ) : tab === 'supervisor' ? (
                   <SupervisorPanel
                     agents={projectState.agents}

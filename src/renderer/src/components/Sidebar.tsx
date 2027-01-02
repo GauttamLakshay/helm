@@ -36,10 +36,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   return (
     <>
       <div className={`workshop-scrim ${open ? 'open' : ''}`} onClick={onClose} aria-hidden={!open} />
-      <aside className={`sidebar-glass ${open ? 'open' : ''}`} aria-label="Workshop menu" aria-hidden={!open}>
+      <aside className={`sidebar-glass ${open ? 'open' : ''}`} aria-label="Projects" aria-hidden={!open} inert={!open}>
         <div className="sidebar-glass-header">
           <span style={{ fontSize: 12.5, fontWeight: 600, letterSpacing: '-0.01em', color: 'var(--ink-primary)' }}>
-            Workshop
+            Helm
           </span>
           <button className="btn-icon" onClick={onClose} title="Close workshop menu (Esc)">
             <X size={14} />
@@ -55,15 +55,15 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           >
             <FolderPlus size={14} strokeWidth={1.75} />
-            <span>Open workspace</span>
+            <span>Open a project</span>
           </button>
         </div>
 
         <div style={{ flex: 1, overflowY: 'auto', minHeight: 0, padding: '0 8px' }}>
-          <div className="section-heading">Workspaces</div>
+          <div className="section-heading">Projects</div>
           {projects.length === 0 ? (
-            <div style={{ color: 'rgba(161,161,170,0.55)', fontSize: 12, padding: '2px 8px 12px' }}>
-              No workspaces opened
+            <div style={{ color: 'rgba(161,161,161,0.55)', fontSize: 12, padding: '2px 8px 12px' }}>
+              No projects yet
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginBottom: 14 }}>
@@ -77,19 +77,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
                     }}
                   >
                     <div style={{ display: 'flex', alignItems: 'center', gap: 7, width: '100%' }}>
-                      <Folder size={13} strokeWidth={1.75} color={p.id === activeProjectId ? '#ececec' : '#a1a1aa'} />
+                      <Folder size={13} strokeWidth={1.75} color={p.id === activeProjectId ? '#ececec' : 'var(--ink-secondary)'} />
                       <span style={{ fontWeight: p.id === activeProjectId ? 500 : 400, fontSize: 12.5, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.name}
                       </span>
                     </div>
-                    <span className="mono" style={{ fontSize: 10.5, color: 'rgba(161,161,170,0.62)', paddingLeft: 20, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
+                    <span className="mono" style={{ fontSize: 10.5, color: 'rgba(161,161,161,0.62)', paddingLeft: 20, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', width: '100%' }}>
                       {p.workspacePath}
                     </span>
                   </button>
                   {p.id === activeProjectId && (
                     <button
                       className="btn-icon"
-                      title="Remove workspace"
+                      title="Remove project"
                       onClick={() => onDeleteProject(p.id)}
                       style={{ flexShrink: 0 }}
                     >
@@ -106,7 +106,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
               <div className="sidebar-divider" />
               <div className="section-heading" style={{ marginTop: 8 }}>
                 <span>Tasks</span>
-                <span className="mono" style={{ color: 'rgba(161,161,170,0.6)', fontSize: 10.5 }}>
+                <span className="mono" style={{ color: 'rgba(161,161,161,0.6)', fontSize: 10.5 }}>
                   {settledTasks.length}/{tasks.length}
                 </span>
               </div>
@@ -122,13 +122,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {settledTasks.slice(0, 8).map((t) => (
                   <div key={t.id} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '4px 8px', borderRadius: 6 }}>
                     {t.status === 'completed' ? (
-                      <Check size={12} color="#34d399" />
+                      <Check size={12} color="var(--status-ok)" />
                     ) : t.status === 'failed' ? (
                       <AlertCircle size={12} color="#ef6b73" />
                     ) : (
-                      <Circle size={10} color="#71717a" />
+                      <Circle size={10} color="var(--ink-muted)" />
                     )}
-                    <span style={{ fontSize: 12, color: 'rgba(228,228,231,0.78)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 12, color: 'rgba(228,228,228,0.78)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                       {t.title}
                     </span>
                   </div>
@@ -145,7 +145,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 {runs.slice(0, 10).map((r) => (
                   <div key={r.id} style={{ display: 'flex', alignItems: 'center', gap: 7, padding: '5px 8px', borderRadius: 6 }}>
                     <span className="status-dot" style={{ background: statusColor(r.status) }} />
-                    <span style={{ fontSize: 12, color: 'rgba(228,228,231,0.74)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
+                    <span style={{ fontSize: 12, color: 'rgba(228,228,228,0.74)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', flex: 1 }}>
                       {r.objective}
                     </span>
                   </div>
@@ -164,7 +164,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
             }}
           >
             <KeyRound size={14} strokeWidth={1.75} />
-            <span>Providers & vault</span>
+            <span>AI settings</span>
           </button>
         </div>
       </aside>

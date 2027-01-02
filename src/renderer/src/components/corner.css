@@ -1,13 +1,13 @@
-.agents-corner {padding:12px;border-bottom:1px solid var(--border-subtle);background:radial-gradient(ellipse at top,#242c39,#16191e);font-size:12px}
-.agents-corner summary{cursor:pointer;color:#e7edf6;font-weight:600}
-.agents-corner summary span{float:right;font-size:11px;color:#99b6bc;font-weight:400}
+.agents-corner {padding:12px;border-bottom:1px solid var(--border-subtle);background:var(--bg-sidebar);font-size:12px}
+.agents-corner summary{cursor:pointer;color:#ededed;font-weight:600}
+.agents-corner summary span{float:right;font-size:11px;color:#b0b0b0;font-weight:400}
 .bot-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:10px;max-height:262px;overflow-y:auto}
-.bot-desk{text-align:center;background:#171b25;border:1px solid #313947;border-radius:12px;padding-bottom:7px}
+.bot-desk{text-align:center;background:var(--bg-surface);color:var(--ink-primary);border:1px solid var(--border-default);border-radius:12px;padding-bottom:7px}
 .bot-desk svg{width:100%;display:block}
 .bot-desk strong,.bot-desk span{display:block;text-overflow:ellipsis;white-space:nowrap;overflow:hidden;padding:0 5px}
-.bot-desk strong{font-size:11.5px;color:#e4edf9;font-weight:550}
+.bot-desk strong{font-size:11.5px;color:#ececec;font-weight:550}
 .bot-desk span{font-size:10px;margin-top:2px}
-.bot-desk.sleeping span{color:#a3aebf}
+.bot-desk.sleeping span{color:#adadad}
 .bot-desk.sleeping svg{opacity:.77}
 .bot-desk.working{border-color:currentColor}
 .bot-head{transform-origin:44px 43px}

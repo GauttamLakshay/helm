@@ -96,19 +96,23 @@ export class EvidenceVerifier {
       durationMs: 0,
     });
 
-    // 5. Acceptance criteria recorded for transparency
+    if (!checks.some(check=>check.kind==='unit_test')) {
+      checks.push({kind:'unit_test',commandOrTarget:'Project tests',passed:false,skipped:true,
+        summary:'No test command configured.',durationMs:0});
+    }
+
+    // A clean Git status cannot verify a free-form acceptance criterion.
     for (const c of params.acceptanceCriteria ?? []) {
-      const priorOk = checks.every((ch) => ch.passed || ch.skipped);
       checks.push({
         kind: 'criterion',
         commandOrTarget: c,
-        passed: priorOk,
-        summary: priorOk ? 'No local verification failures detected.' : 'Blocked by failed verification check above.',
+        passed: false, skipped:true,
+        summary: 'Needs direct verification against the requested behavior.',
         durationMs: 0,
       });
     }
 
-    const allPassed = checks.length > 0 && checks.every((c) => c.passed || c.skipped);
+    const allPassed = checks.length > 0 && checks.every((c) => c.passed && !c.skipped);
     return {
       projectId: params.projectId,
       runId: params.runId,

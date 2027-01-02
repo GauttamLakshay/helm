@@ -15,6 +15,7 @@
     "start": "electron .",
     "typecheck": "tsc -p tsconfig.node.json --noEmit && tsc -p tsconfig.web.json --noEmit",
     "test": "vitest run",
+    "test:preview": "node scripts/test-app.mjs",
     "test:watch": "vitest",
     "pack:win": "npm run build && electron-builder --win --dir",
     "dist:win": "npm run build && electron-builder --win"
@@ -24,10 +25,14 @@
     "@anthropic-ai/sdk": "^1.23.0",
     "@google/genai": "^3.12.0",
     "@openai/codex-sdk": "^0.179.0",
+    "@vscode/tree-sitter-wasm": "0.3.1",
+    "ccusage": "20.1.7",
+    "fflate": "^0.8.2",
     "lucide-react": "^1.94.0",
     "openai": "^7.79.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",
+    "typescript": "^5.9.3",
     "ws": "^8.18.3",
     "zod": "^4.0.0"
   },
@@ -41,7 +46,6 @@
     "electron-builder": "^26.18.0",
     "esbuild": "^0.25.5",
     "tsx": "^4.20.0",
-    "typescript": "^5.8.3",
     "vite": "^6.3.5",
     "vitest": "^3.2.4"
   }

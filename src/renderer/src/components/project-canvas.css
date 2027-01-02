@@ -2,13 +2,10 @@
 .project-desk { height: 100%; display: flex; flex-direction: column; font-size: 12px; }
 .desk-controls, .desk-line, .desk-head, .desk-grip, .desk-empty > div { display: flex; align-items: center; gap: 8px; }
 .desk-controls { padding: 10px 16px; background: #1b1b1b; border-bottom: 1px solid var(--border-default); }
-.desk-controls .btn:nth-child(1) svg { color: #f1c27d; }
-.desk-controls .btn:nth-child(2) svg { color: #83c7ff; }
-.desk-controls .btn:nth-child(3) svg { color: #78cbbd; }
 .desk-status { font-size: 11px; margin-left: auto; color: var(--ink-secondary); }
 .desk-view {
   position: relative; flex: 1; min-height: 0; overflow: hidden; cursor: grab; touch-action: none;
-  background: radial-gradient(circle, #383a40 1px, transparent 1.1px) #161719;
+  background: radial-gradient(circle, #3a3a3a 1px, transparent 1.1px) #171717;
 }
 .desk-view:active, .desk-grip:active { cursor: grabbing; }
 .desk-world { position: absolute; width: 0; height: 0; transform-origin: 0 0; }
@@ -16,21 +13,19 @@
   position: absolute; top: 50%; left: 50%; transform: translate(-50%,-50%); width: min(430px,90%);
   text-align: center; cursor: default; overflow-wrap: anywhere;
 }
-.desk-empty > div { justify-content: center; color: #83d8cb; gap: 17px; }
+.desk-empty > div { justify-content: center; color: var(--ink-primary); gap: 17px; }
 .desk-empty > div svg:nth-child(even) { color: var(--ink-muted); }
 .desk-empty h2 { margin: 18px 0 7px; font-weight: 550; letter-spacing: -.35px; font-size: 19px; }
 .desk-empty p { margin: 0 auto 20px; color: var(--ink-secondary); max-width: 320px; line-height: 1.6; font-size: 13px; }
 .project-desk > footer, .canvas-message { padding: 8px 16px; font-size: 11px; color: var(--ink-secondary); }
 .desk-card {
-  --tint: #78cbbd; position: absolute; display: flex; flex-direction: column; gap: 9px; cursor: default;
-  background: #232426; border: 1px solid #404245; border-radius: 15px; padding: 10px 14px 12px;
+  position: absolute; display: flex; flex-direction: column; gap: 9px; cursor: default;
+  background: #242424; border: 1px solid #424242; border-radius: 15px; padding: 10px 14px 12px;
   box-shadow: 0 8px 28px #0004; overflow: hidden;
 }
-.desk-note { --tint: #fac782; background: #292623; }
-.desk-web { --tint: #8acaff; }
-.desk-card:focus-within { border-color: color-mix(in srgb, var(--tint) 60%, transparent); }
+.desk-card:focus-within { border-color: color-mix(in srgb, var(--ink-primary) 60%, transparent); }
 .desk-card .btn-icon { width: 25px; height: 25px; }
-.desk-head { gap: 3px; color: var(--tint); }
+.desk-head { gap: 3px; color: var(--ink-primary); }
 .desk-head input, .desk-paper { color: var(--ink-primary); background: transparent; border: none; outline: none; font: inherit; }
 .desk-head input { font-weight: 600; font-size: 13px; flex: 1; min-width: 0; padding: 5px; }
 .desk-head input:focus { background: var(--bg-hover); border-radius: 5px; }
@@ -40,15 +35,15 @@
 .desk-card .textarea { line-height: 1.5; font-family: inherit; flex-shrink: 0; }
 .desk-line { font-size: 11px; color: var(--ink-secondary); }
 .desk-line .select { flex: 1; min-width: 0; }
-.desk-line > svg { color: var(--tint); }
+.desk-line > svg { color: var(--ink-primary); }
 .desk-output {
-  flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #d3d4d7;
+  flex: 1; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere; color: #d4d4d4;
   font-size: 12.5px; line-height: 1.55; padding: 5px 3px;
 }
-.desk-output strong { display: block; font-size: 11px; font-weight: 500; margin-bottom: 5px; color: var(--tint); }
+.desk-output strong { display: block; font-size: 11px; font-weight: 500; margin-bottom: 5px; color: var(--ink-primary); }
 .desk-error { font-size: 12px; color: #ffa3a3; max-height: 48px; overflow: auto; overflow-wrap: anywhere; padding: 3px; }
 .desk-foot { border-top: 1px solid var(--border-default); padding-top: 9px; min-height: 36px; }
-.desk-overlay { position: absolute; inset: 0; background: #101112ce; z-index: 3; cursor: default; }
+.desk-overlay { position: absolute; inset: 0; background: #111111ce; z-index: 3; cursor: default; }
 .desk-focus { inset: 16px; max-width: 950px; margin: auto; padding: 16px 20px; }
 .desk-focus .desk-output { font-size: 14px; }
 .desk-focus .textarea { height: 85px; }

@@ -555,8 +555,8 @@ export class HeadController {
           lastVerification = report;
           const passed = report.checks.filter((c) => c.passed).length;
           feedbackLines.push(
-            `- verify: ${passed}/${report.checks.length} checks passed (${report.allPassed ? 'PASS' : 'FAIL'}). ` +
-              report.checks.map((c) => `${c.kind}:${c.passed ? 'ok' : 'fail'}`).join(', ')
+            `- verify: ${passed}/${report.checks.length} checks passed (${report.allPassed ? 'PASS' : report.checks.some(c=>!c.passed && !c.skipped) ? 'FAIL' : 'INCOMPLETE'}). ` +
+              report.checks.map((c) => `${c.kind}:${c.passed ? 'ok' : c.skipped ? 'skipped' : 'fail'}`).join(', ')
           );
           continue;
         }
@@ -690,7 +690,7 @@ export class HeadController {
       taskId: null,
       agentId: headAgent.id,
       type: 'system',
-      message: `${headAgent.name} replied (${allDelegations.length} specialist call${allDelegations.length === 1 ? '' : 's'}${lastVerification ? ` · verify ${lastVerification.allPassed ? 'pass' : 'fail'}` : ''})${anySimulated ? ' [simulated]' : ''}`,
+      message: `${headAgent.name} replied (${allDelegations.length} specialist call${allDelegations.length === 1 ? '' : 's'}${lastVerification ? ` · verify ${lastVerification.allPassed ? 'pass' : 'unverified'}` : ''})${anySimulated ? ' [simulated]' : ''}`,
       data: { sessionId: finalSession.id, delegations: allDelegations.length },
     });
     this.bus.emit(evt);

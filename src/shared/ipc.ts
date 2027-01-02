@@ -1,3 +1,5 @@
+import type { BuildRequest, AppBuild, BuildState, Appearance } from './build';
+import type { CodeMap, LocalUsage, UsageHost, LogPreview } from './toolbox';
 import type { CanvasBoard, CanvasCard, CanvasTask, WebFormat } from './canvas';
 import type {
   AgentConfig,
@@ -88,6 +90,17 @@ export interface SaveMemoryInput {
 }
 
 export interface HelmAPI {
+  codeMap(projectId: string): Promise<CodeMap>;
+  localUsage(host: UsageHost): Promise<LocalUsage>;
+  summarizeLog(input: string): Promise<LogPreview>;
+  checkFeature(id:string,index:number,done:boolean):Promise<void>;
+  buildState(projectId:string): Promise<BuildState>;
+  buildLimit(projectId:string,limit:number|null):Promise<void>;
+  previewDraft(projectId:string,id:string,design:Appearance,phone:boolean):Promise<void>;
+  renderBuild(projectId:string,id:string,design?:Appearance,phone?:boolean):Promise<string>;
+  buildApp(projectId:string, request:BuildRequest): Promise<AppBuild>;
+  stopBuild(projectId:string): Promise<void>;
+  openBuild(projectId:string, id:string, action:'preview'|'folder'|'launch'|'stop'|'export'): Promise<void>;
   loadCanvas(projectId: string): Promise<{board: CanvasBoard; hasObscura: boolean}>;
   saveCanvas(projectId: string, board: CanvasBoard): Promise<void>;
   capturePage(projectId: string, url: string, format: WebFormat): Promise<NonNullable<CanvasCard['result']>>;
@@ -98,7 +111,7 @@ export interface HelmAPI {
   agentActivity(projectId: string): Promise<import('./types').AgentActivity[]>;
   pairPanel(projectId: string, enabled: boolean): Promise<string>;
   relayState(projectId: string): Promise<{folder: string; jobs: import('./types').RelayJob[]; worker: string; gguf: string;
-    settings: import('./types').LaunchSettings; extension: string; paired: boolean;
+    detected:string[]; settings: import('./types').LaunchSettings; extension: string; paired: boolean;
     workers: import('./types').RelayWorker[]; client: string; dataDir: string}>;
   replyRelay(projectId: string, id: string, reply: string | null): Promise<void>;
   onRelayChange(listener: () => void): () => void;

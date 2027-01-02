@@ -488,7 +488,6 @@ export class OrchestrationEngine {
 
       this.db.releaseRunLocks(runId);
       const finalTasks = this.db.listTasksForRun(runId);
-      const anyFailed = finalTasks.some((t) => t.status === 'failed');
       const allCompleted = finalTasks.length > 0 && finalTasks.every((t) => t.status === 'completed');
 
       const finalRun = this.db.getRun(runId)!;
@@ -496,25 +495,17 @@ export class OrchestrationEngine {
         ? 'cancelled'
         : allCompleted
           ? 'completed'
-          : anyFailed
-            ? 'failed'
-            : 'completed';
+          : 'failed';
 
-      const criteria = finalRun.acceptanceCriteria.map((c) => ({
-        ...c,
-        satisfied: allCompleted,
-        evidence: allCompleted ? `Verified by ${finalTasks.length} completed task(s).` : undefined,
-      }));
-
+      // Completing a task alone provides no evidence for a free-form criterion.
       const summary = allCompleted
         ? `Completed ${finalTasks.length}/${finalTasks.length} tasks. Context sent: ~${finalRun.actualContextTokensEst.toLocaleString()} tokens (baseline est: ~${finalRun.baselineEstimatedTokens.toLocaleString()}).`
         : control.cancelled
           ? finalRun.error ?? 'Workflow cancelled by user.'
-          : `Finished with ${finalTasks.filter((t) => t.status === 'failed').length} failed task(s).`;
+          : `Incomplete workflow. ${finalTasks.filter((t) => t.status === 'completed').length}/${finalTasks.length} tasks finished.`;
 
       this.db.updateRun(runId, {
         status,
-        acceptanceCriteria: criteria,
         summary,
         completedAt: new Date().toISOString(),
       });

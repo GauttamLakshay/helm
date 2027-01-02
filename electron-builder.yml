@@ -7,6 +7,8 @@ files:
   - dist-electron/**/*
   - python-sidecar/**/*
   - package.json
+asarUnpack:
+  - node_modules/@ccusage/**/bin/*
 extraResources:
   - from: helm-panel
     to: helm-panel

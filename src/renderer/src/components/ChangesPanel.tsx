@@ -1,3 +1,4 @@
+import { CompactLog } from './Toolbox';
 import React, { useEffect, useState } from 'react';
 import { GitBranch, Camera, RotateCcw, Play, RefreshCw, AlertTriangle, Lock } from 'lucide-react';
 import type { FileLockRecord, GitStatusInfo, SnapshotRecord, TaskTestResult } from '@shared/types';
@@ -180,6 +181,7 @@ export const ChangesPanel: React.FC<ChangesPanelProps> = ({
           </button>
         </div>
         {statusMsg && <div style={{ fontSize: 12, color: 'var(--ink-secondary)', marginBottom: 8 }}>{statusMsg}</div>}
+        {testResult?.outputTail && <CompactLog input={testResult.outputTail}/> }
         {testResult && <pre className="stream-pre">{testResult.outputTail || '(no output)'}</pre>}
       </div>
 

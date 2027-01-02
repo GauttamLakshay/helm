@@ -1,3 +1,4 @@
+import { DeviceUsage } from './Toolbox';
 import React from 'react';
 import { ThumbsUp, ThumbsDown } from 'lucide-react';
 import type { BudgetReservation, ProviderId, RoutingStatRecord, TaskCategory, UsageSummary } from '@shared/types';
@@ -30,7 +31,7 @@ export const UsageDashboard: React.FC<UsageDashboardProps> = ({
         </div>
       )}
 
-      {/* Minimalist Geist-style KPI strip */}
+      <DeviceUsage/>
       <div className="kpi-strip">
         <div className="kpi-cell">
           <div className="eyebrow">Input tokens</div>
@@ -77,7 +78,7 @@ export const UsageDashboard: React.FC<UsageDashboardProps> = ({
             <span className="mono" style={{ fontSize: 11.5, color: 'var(--ink-muted)' }}>{budgetPct}% used</span>
           </div>
           <div className="progress-track" style={{ marginBottom: 10 }}>
-            <div className="progress-fill" style={{ width: `${budgetPct}%`, background: budgetPct > 85 ? 'var(--status-err)' : '#d4d4d8' }} />
+            <div className="progress-fill" style={{ width: `${budgetPct}%`, background: budgetPct > 85 ? 'var(--status-err)' : '#d4d4d4' }} />
           </div>
           <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 12, color: 'var(--ink-secondary)' }}>
             <span className="mono">{formatTokens(usage.tokensRemaining)} tok left</span>

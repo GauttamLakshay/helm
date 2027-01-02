@@ -1,18 +1,81 @@
-# Helm — Universal AI Orchestration Platform
+# Helm
 
-**Helm** is a local-first Windows desktop application for connecting, coordinating, and managing multiple AI models and autonomous coding agents through one unified workspace.
+Helm is a desktop app for working with AI assistants on local projects.
 
-Rather than a multi-model chatbot, Helm executes structured multi-agent workflows over a dependency-aware task DAG — with **structured inter-agent handoffs**, **token efficiency controls**, **Git diff review**, **OS-backed credential encryption**, **file-level write coordination**, and **human approval gates**.
+1. Choose **Open a project** and select a trusted folder. Keep **Use my own AI** to work without provider API keys.
+2. Open **Build** to create a browser app with an optional local database. Try one of the examples below.
+3. In **Chat**, describe your idea or pick a suggestion. You can edit it before pressing **Send**. Choose **Connect AI** for automatic replies, or use **Add reply** when a prompt is ready to copy into another chat.
+4. Open **Canvas** for notes and linked agents, or **Tools** to find code, check usage or shorten a log.
+
+Click the project name to switch projects. **Team** opens Agents Corner and assistant settings. **Options** in Chat contains collaboration and verification settings. Open **More** for workflows, changes, activity, project usage, memory, supervision and benchmarks.
 
 ---
 
+## Build an app from one prompt
+
+Choose **Build**, describe the app and click **Build app**. In Ask mode, confirm the new folder. You can use an empty project and leave AI disconnected for these examples.
+
+| Example prompt | What runs locally |
+| --- | --- |
+| Build a dark expense tracker called Pocket Ledger in INR. | Category charts, totals, search, editing and CSV export |
+| Make a task manager called Daylist with priorities and due dates. | Completion, priorities, filters and progress |
+| Build an inventory app called Stockroom with fields Item, Quantity, Price, Supplier. | A custom form, search, sorting, numeric totals and CSV export |
+
+**Offline templates** make zero model calls. You can set the name with “called”, request a dark theme, and specify currency on expense trackers. To define your own record type, end the prompt with “fields” and 2–10 comma-separated field names. The first field is required text. These templates support the listed features only.
+
+**Custom apps** require a project created with **Use my own AI**. Open **Connect AI** and configure a trusted launcher or connect an automatic relay worker. Choose its exact host and model in Build. A “found” label means the CLI is on PATH. Check its sign-in and model access separately. Local GGUF requires Python, llama-cpp-python and your own GGUF chat model. Helm uses no provider API key for Build. Cloud assistants can still use their own account quota or billing. Only connect tools you trust.
+
+### Choose how much AI to use
+
+**Build options** lets you set a daily limit for the project's Build requests. The counter resets at midnight UTC. Zero allows offline builds, local visual edits and verified cache hits. Each generation attempt, including a failed or declined launch, counts against this limit. It does not measure your provider's remaining allowance. An optional repair can make one extra request with a short failure report and up to 8,500 characters of the broken draft.
+
+Helm recommends idle assistants using their setup preferences, specialty and routing history. It skips reserved workers for recommendations. For unsupported templates it can select an available, configured GGUF launcher locally. Choose a connected cloud assistant explicitly. The selected worker and exact model stay pinned. The first request contains only a short instruction and your prompt. **Revise with AI** includes the selected version's HTML, up to 14,000 characters. No repository scan or chat transcript is sent. Matching requests reuse a verified recent version and rerun the checks.
+
+### Review and refine
+
+- **Design** changes the name, accent color, typography, spacing, roundness and the starting theme of a template. Try the desktop and phone viewports. **Save version** creates a new checked copy. Custom HTML may override some styling.
+- Drop a PNG, JPEG or WebP on the prompt to estimate an accent color, light or dark mode, and a rough layout locally. Only a short description goes to the model. Offline templates keep their existing layout.
+- **Checks** and **Canvas → Build map** share progress and your manual checklist. Helm checks startup, controls and console errors. For templates it creates, reloads and deletes a test entry. For a marked custom button (`data-helm-test`), it checks for a visible text change. Try the remaining features yourself.
+- **Versions** lists the last 25 results. Select an older one and choose **Restore as copy** to recover the saved source, even after the working file changes. If a run is interrupted, return to Build to recover the last prompt. Review the request and select the assistant before retrying. Restoring the app does not restore user records.
+- **Preview** opens a sandboxed window. Network requests and external navigation are blocked. Preview data is private to its version. Design previews use temporary storage.
+
+### Run and export
+
+Choose **Export → Launch locally** for the built-in Node and SQLite server. It opens a private loopback address in your browser and stops when you stop it or exit Helm. Each version has its own database under Helm's user data folder. The database supports the standard localStorage getItem, setItem, removeItem and clear methods, with a 2 MiB limit. Reload after a conflicting write from another tab.
+
+**Show files** locates the version folder. **Download ZIP** packages its verified HTML, the fixed server runtime, package manifest and instructions. It excludes private records and unverified file edits. Pick a new filename. Extract it and run `node server.cjs` with Node 22.13 or newer, or open `index.html` directly. No package downloads are needed. The exported version starts with separate data. Back up `data.sqlite` before replacing a standalone server folder.
+
+The builder targets browser apps with optional local persistence. It does not provision a public host, create custom backend services or install third-party dependencies. Review generated code before running it outside the sandbox or distributing it.
+
+Run `npm run typecheck`, `npm run build` and `npm test` for the project checks. Run `npm run test:preview` with a desktop display and Electron installed for the isolated browser tests.
+
+## Local Toolbox
+
+Open **Tools** beside Canvas. All three tools run without provider keys or model requests. Install dependencies with `npm ci` including the optional packages for your operating system and CPU. Build Windows installers on Windows x64 so the matching ccusage binary is installed.
+
+### Code map
+
+Search by file or symbol name. Select a file to see declaration ranges. **Copy** puts the file location and signature on your clipboard. Helm shares this index with the context compiler. [Tree-sitter](https://github.com/microsoft/vscode-tree-sitter-wasm) parses Python, Go and Rust with bundled WASM grammars. The TypeScript compiler handles JavaScript and TypeScript. **Text** indicates a fallback.
+
+The open map refreshes every 15 seconds while visible. Turn off **Auto** for manual refresh. A refresh checks file metadata and reuses unchanged content hashes and cached symbols. A changed file is parsed again. The map skips symlinks, sensitive paths and files over 512 KiB. It shows up to 200 source files and 3,000 symbols, with up to 500 declarations per Tree-sitter file. It is a source outline, separate from the workflow graph.
+
+### Device usage
+
+Choose **Codex** or **Claude Code** under **Tools → Check AI usage** or **More → Usage**. Helm runs the bundled [ccusage](https://github.com/ccusage/ccusage) binary with offline pricing and telemetry disabled via `--offline`, and requests token counts only. The seven-day report includes local sessions across projects for the current account. Helm respects `CODEX_HOME` and `CLAUDE_CONFIG_DIR`. Only daily counts return to the UI. Reports stay separate from project budgets to avoid double-counting. Deleted logs, unsupported formats and other devices can leave gaps. These reports cannot determine remaining subscription quota.
+
+### RTK log compressor
+
+Install [RTK OSS for Windows x64](https://github.com/rtk-ai/rtk/releases/download/v1.4.0/rtk-oss-x86_64-pc-windows-msvc.zip) or the matching [OSS release](https://github.com/rtk-ai/rtk/releases) for your OS. Extract the archive, add the directory containing `rtk.exe` or `rtk` to PATH, and restart Helm. No global hooks or proxy setup are needed. The Windows x64 OSS zip for v1.4.0 has SHA-256 `21b784caca5ade58b7db59ef91cd57d6ba453fe16f4416d47351526b0f65ae37`.
+
+Paste up to 128,000 characters in **Tools → Shorten a log** or click **Shorten log** on a Canvas note or a test result in Changes. Test results provide the last 4,000 characters. Helm applies its secret filters and sends text to `rtk log` over stdin in a temporary directory. Pasted commands are never executed. The preview estimates tokens from text length. Check the summary against the original because filtering can omit relevant lines. On Canvas, **New summary note** keeps the original available and creates a separate note you can link to an agent.
+
 ## Work side by side on the project canvas
 
-Open **Canvas** beside **Head AI**. Each project has its own board. Drag a card by its grip, drag the background to pan, scroll the background to zoom, or choose **Fit cards**. Expand a card to read a long result. Press Escape to return.
+Open **Canvas** beside **Chat**. Each project has its own board. Drag a card by its grip, drag the background to pan, scroll the background to zoom, or choose **Fit cards**. Expand a card to read a long result. Press Escape to return.
 
 1. Add a **Note** with a short brief, or use **Web** to capture a public page.
 2. In a Local Relay project, choose **Link agent** to create a connected card. Select a configured host and model or let Auto choose an eligible worker. Use **Preview** to check the first 2,400 characters of the source note or its latest successful result. To use a passage further down, select text in a result and choose **Clip note**, then link that note.
-3. Write a prompt and click **Run**. Start other cards while you wait. Each run takes a snapshot of the linked excerpt and prompt. Helm omits workspace context and conversation history. Links never start a run by themselves. You can cancel active requests in **Local Relay**.
+3. Write a prompt and click **Run**. Start other cards while you wait. Each run takes a snapshot of the linked excerpt and prompt. Helm omits workspace context and conversation history. Links never start a run by themselves. You can cancel active requests in **AI requests** or **Add reply**.
 
 Cards run one text request at a time through the project's existing relay settings, budgets and approval rules. A CLI can still use its own permissions and account quota. Notes, arranging cards and web captures make no model calls. Mixed projects support notes and web captures. Helm stores up to 40 cards per project in its local SQLite database, including URLs, prompts and the latest successful result per card (up to 32,000 characters). Keep secrets out of cards. Removing a card removes its links. Project deletion removes the board.
 
@@ -24,7 +87,7 @@ Choose **Web**, enter a public HTTP(S) address on a standard port, select Text, 
 
 ## Run an installed assistant with its window closed
 
-Open a trusted project with **Local Relay · No API**. Open **Local Relay** in the top bar, expand **Add an on-demand assistant**, choose an enabled channel and select an installed CLI. Enter exact supported model IDs separated by commas. Choose **Save for on-demand launch** and check the executable path and model list before approving it. For a local GGUF model, choose the file instead.
+Open a trusted project with **Use my own AI**. Open **Connect AI** (or **AI connections**) in the top bar, expand **Connect an installed assistant**, choose an enabled channel and select an installed CLI. Enter exact supported model IDs separated by commas. Choose **Connect assistant** and check the executable path and model list before approving it. For a local GGUF model, choose the file instead.
 
 Helm needs to stay running. A separate terminal worker and open AI tabs are optional. When a task arrives, Helm runs the approved executable in the project directory, reads its response and lets the process exit. The first model is the default for direct channel requests. Routed requests can choose another saved ID. An alias does not grant access to a model or a subscription. Set up and sign in to the corresponding CLI before using it. Windows requires native executables for these launchers. An app with only a GUI needs a compatible integration or a manual handoff.
 
@@ -38,7 +101,7 @@ Remove a saved launcher to stop using it. Permissions control relay dispatch. Th
 
 ### Use Helm beside ChatGPT
 
-1. In Chrome or compatible Edge, open the extensions manager, enable developer mode and choose **Load unpacked**. Select the `helm-panel` directory shown under **Local Relay → Use alongside ChatGPT**.
+1. In Chrome or compatible Edge, open the extensions manager, enable developer mode and choose **Load unpacked**. Select the `helm-panel` directory shown under **AI connections → Other connections and advanced settings → Use alongside ChatGPT**.
 2. Open the Helm side panel from the browser toolbar. In Helm, copy the pairing code and paste it only into the extension. A code authorizes text tasks for one project. Replace or revoke it from Helm. Pair again after restarting Helm.
 3. Enter an assistant name and exact model ID or leave the fields blank for automatic selection. Type a prompt in the panel or right-click highlighted text on a page and choose **Use selection in Helm**. Review it and choose **Send to Helm**. Leave the panel open for the answer.
 4. Project excerpts and memory are excluded from the default panel prompt. Enable the checkbox to include them. The selected program still runs in the workspace. The panel has no access to the desktop vault. It does not monitor conversations or intercept the ChatGPT Send button.
@@ -47,16 +110,16 @@ The panel communicates with Helm on localhost. Keep the session code private, es
 
 ### Agents Corner
 
-Open the agents inspector on the right of a project. Locally animated robots show working, approval, waiting and sleeping states from Helm activity. Sleep indicates no active work recorded by Helm. It does not mean a computer or vendor app was put to sleep. The display respects the operating system's reduced-motion preference.
+Open **Team** at the top of a project. Locally animated robots show working, approval, waiting and sleeping states from Helm activity. Sleep indicates no active work recorded by Helm. It does not mean a computer or vendor app was put to sleep. The display respects the operating system's reduced-motion preference.
 
 ## Start without a provider API
 
 **Local Relay** is the default desktop preset for new projects. It supports on-demand launchers and file exchange under Helm's app data directory. The relay needs no API key, MCP server, screen control or network service. Existing projects keep their provider settings. Selecting a relay agent in a mixed project does **not** restrict the rest of that project.
 
-1. Choose **Open workspace → Local Relay · No API** and select a trusted repository.
-2. Send a request in **Head AI**. Open **Local Relay** in the top bar to see waiting requests.
+1. Choose **Open a project → Use my own AI** and select a trusted repository.
+2. Send a request in **Chat**. Open **Add reply** in the top bar when a manual response is needed.
 3. For any chat window, copy the prompt, review what you are sharing, send it to that assistant, and paste its full response into **Return reply**. Include any fenced action blocks. A specialist request or a follow-up from the lead may appear next.
-4. For an alternative terminal worker, expand **Add an on-demand assistant → Advanced**, select a channel and worker, then copy the command into PowerShell or a POSIX terminal. Run it from a trusted directory. Complete any command prefix before running it. Keep the terminal open. Repeat for the other channels, or answer those manually.
+4. For an alternative terminal worker, expand **Connect an installed assistant → Advanced**, select a channel and worker, then copy the command into PowerShell or a POSIX terminal. Run it from a trusted directory. Complete any command prefix before running it. Keep the terminal open. Repeat for the other channels, or answer those manually.
 
 The default channels are `lead`, `builder` and `reviewer`. Agent settings let you change or share channels. Each request has a unique ID. A worker serves one channel serially. Independent channels can run in parallel. A waiting request does not prove that an external app is connected.
 
@@ -70,7 +133,7 @@ The default channels are `lead`, `builder` and `reviewer`. Agent settings let yo
 
 You can start in an installed assistant and keep the final implementation there. For example, let Codex ask a planning specialist for a short design, then use Codex to implement the plan. Helm does the routing locally. The caller still uses quota to decide, send the task and read the result. Cloud workers use their own accounts. Helm cannot infer remaining quota or billing from an app's presence.
 
-1. Start Helm Desktop, open a **Local Relay** project and select **Local Relay → Add an on-demand assistant → Advanced**. Pick a channel such as `builder` and an installed worker. Assign a specialty and quota preference. Start the generated command in a trusted terminal. Keep it running. A worker listed as listening has started its relay process. That alone does not prove vendor login or quota availability.
+1. Start Helm Desktop, open a **Local Relay** project and select **Connect AI → Connect an installed assistant → Advanced**. Pick a channel such as `builder` and an installed worker. Assign a specialty and quota preference. Start the generated command in a trusted terminal. Keep it running. A worker listed as listening has started its relay process. That alone does not prove vendor login or quota availability.
 2. For **Antigravity**, the worker runs `agy models` at startup. Leave IDs blank to advertise the returned IDs or specify a subset. Helm passes the chosen ID to a separate headless invocation with `--model`. This neither reads nor changes a GUI dropdown. The installed CLI must support the commands and output format. Restart the worker to refresh the list.
 3. For **Codex CLI**, **Claude Code** or a **custom executable**, enter the exact supported model IDs. The worker substitutes the selected ID in the separate `{model}` argument, without shell evaluation. For a custom program supply its own model flag, for example `my-assistant --model '{model}'`. A blank list leaves these workers in channel-only mode, outside automatic model selection. A local GGUF worker is bound to its file, identified by the filename stem. Use unique names.
 4. Run separate workers if models have different strengths or quota policies. Use **Reserve** to exclude a worker unless the calling assistant explicitly names its host. **Prefer** boosts a worker's score. These are user settings. Stopping a worker removes it from routing. Stale registrations expire after 15 seconds.

@@ -173,7 +173,7 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
               )}
 
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 'auto', paddingTop: 2 }}>
-                <span className="mono" style={{ fontSize: 11, color: st?.hasSecret ? '#34d399' : 'var(--ink-faint)' }}>
+                <span className="mono" style={{ fontSize: 11, color: st?.hasSecret ? 'var(--status-ok)' : 'var(--ink-faint)' }}>
                   {p.id === 'relay' ? 'No credentials' : p.id === 'mock' ? 'Built-in simulator' : st?.hasSecret ? `Saved ${st.secretHint}` : 'Not stored'}
                 </span>
                 <button className="btn btn-sm" onClick={() => handleTest(p.id)} disabled={testingId === p.id}>
@@ -185,7 +185,7 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
                 <div style={{ fontSize: 11.5, padding: '8px 10px', borderRadius: 6, background: 'var(--bg-code)', border: '1px solid var(--border-subtle)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 500 }}>
                     {test.status === 'connected' ? (
-                      <CheckCircle2 size={12} color="#34d399" />
+                      <CheckCircle2 size={12} color="var(--status-ok)" />
                     ) : test.status === 'unconfigured' ? (
                       <AlertTriangle size={12} color="#e5a93c" />
                     ) : (
@@ -325,7 +325,7 @@ export const ProvidersSettings: React.FC<ProvidersSettingsProps> = ({
                   )}
 
                   {vr && (
-                    <div className="mono" style={{ fontSize: 11, color: vr.ok ? '#34d399' : '#e5a93c' }}>
+                    <div className="mono" style={{ fontSize: 11, color: vr.ok ? 'var(--status-ok)' : '#e5a93c' }}>
                       {vr.message}
                     </div>
                   )}

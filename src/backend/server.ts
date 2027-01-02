@@ -1,3 +1,4 @@
+import { initSyntax } from '../backend/syntax';
 import crypto from 'node:crypto';
 import http from 'node:http';
 import path from 'node:path';
@@ -52,9 +53,10 @@ class EphemeralEnvVault implements SecretVaultBackend {
   }
 }
 
-export function startHeadlessServer(options?: { port?: number; dbPath?: string }) {
+export async function startHeadlessServer(options?: { port?: number; dbPath?: string }) {
   const token = crypto.randomBytes(24).toString('hex');
   const dbPath = options?.dbPath ?? path.resolve(process.cwd(), '.helm', 'headless.db');
+  await initSyntax();
   const service = new HelmService(dbPath, new EphemeralEnvVault());
 
   const server = http.createServer((req, res) => {

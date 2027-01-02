@@ -1,9 +1,21 @@
+import type { Appearance, BuildTarget } from '../shared/build';
+import { styleApp } from '../backend/build-design';
+import { selectWorker } from '../backend/relay-routing';
+import { archiveApp } from '../backend/app-package';
+import { startSite } from '../backend/site-runtime.cjs';
+import { renderBuild,previewDraft } from './app-preview';
+import { checkApp, previewApp } from './app-preview';
+import { AppBuilder } from '../backend/app-builder';
+import type { BuildRequest } from '../shared/build';
+import { localUsage, readCodeMap, summarizeLog } from '../backend/toolbox';
+import type { UsageHost } from '../shared/toolbox';
+import { initSyntax } from '../backend/syntax';
 import { capturePage } from '../backend/obscura';
 import type { CanvasBoard, CanvasTask, WebFormat } from '../shared/canvas';
 import { randomUUID } from 'node:crypto';
 import { findProgram, launchSpec } from '../backend/launch';
 import type { LaunchAccess } from '../shared/types';
-import { app, BrowserWindow, dialog, ipcMain, session } from 'electron';
+import { app, BrowserWindow, dialog, ipcMain, session, shell } from 'electron';
 import fs from 'node:fs';
 import path from 'node:path';
 import { HelmDB } from '../backend/db';
@@ -108,6 +120,117 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     });
     return answer.response === 1;
   };
+  const builder = new AppBuilder(svc.db,{
+    approve:async root=>{
+      if (!mainWindow || mainWindow.isDestroyed()) return false;
+      const response = await dialog.showMessageBox(mainWindow,{
+        type:'question', message:'Save this app after it passes checks?',
+        detail:'Helm will create a new helm-app folder with a browser app and optional Node / SQLite server in '+root+'. Existing files stay untouched.',
+        buttons:['Cancel','Build and save'],defaultId:1,cancelId:0,
+      });
+      return response.response === 1;
+    },
+    check:checkApp,
+    redact:text=>svc.security.redact(text).text,
+    generate:(id,prompt,target,signal)=>{
+      if (!gateway) throw new Error('Desktop relay unavailable.');
+      return gateway.runBuildAgent(id,prompt,target,signal);
+    },
+    progress:()=>svc.relay.onChange(),
+  });
+  const live = new Map<string,{id:string;url:string;stop:()=>void}>();
+  const launching=new Set<string>();
+  function stopSite(id:string) {
+    live.get(id)?.stop();
+    live.delete(id);
+    svc.relay.onChange();
+  }
+  app.on('before-quit',()=>{for(const site of live.values()) site.stop();live.clear();});
+  ipcMain.handle('helm:buildState', (_,id:string)=>{
+    const project = svc.db.getProject(id);
+    if (!project) throw new Error('Unknown project.');
+    const agents=svc.db.listAgents(id);
+    const workers=project.relayOnly ? svc.relay.workers(id).filter(w=>agents.some(a=>
+      a.enabled && a.providerId==='relay' && a.model===w.channel)) : [];
+    const targets=workers.flatMap(w=>w.models.map(model=>({host:w.host,model,workerId:w.id,
+      local:!!w.onDemand && w.selection==='gguf' && w.host==='gguf'})));
+    let recommendation:BuildTarget|undefined;
+    const available=workers.filter(w=>!w.busy && w.policy!=='reserve');
+    const local=available.filter(w=>w.selection==='gguf' && w.onDemand && w.host==='gguf');
+    if(available.length) {
+      const pick=selectWorker(svc.db,local.length?local:available,agents,
+        {role:'developer',category:'implementation'});
+      recommendation=targets.find(t=>t.workerId===pick.worker.id && t.model===pick.model);
+    }
+    return {...builder.state(id),targets,recommendation,paused:svc.db.launchSettings(id).access==='off',
+      journal:svc.db.buildJournal(id),quota:svc.db.buildQuota(id),liveId:live.get(id)?.id};
+  });
+  ipcMain.handle('helm:checkFeature',(event,id:string,index:number,done:boolean)=>{
+    if(event.sender!==mainWindow?.webContents)throw Error('Desktop access required.');
+    svc.db.checkFeature(id,index,done);
+    svc.relay.onChange();
+  });
+  ipcMain.handle('helm:buildLimit',(event,id:string,limit:number|null)=>{
+    if(event.sender!==mainWindow?.webContents) throw Error('Desktop access required.');
+    svc.db.setBuildLimit(id,limit);
+    svc.relay.onChange();
+  });
+  ipcMain.handle('helm:previewDraft',(event,id:string,buildId:string,design:Appearance,phone:boolean)=>{
+    if(event.sender!==mainWindow?.webContents) throw Error('Desktop access required.');
+    return previewDraft(styleApp(builder.snapshot(id,buildId).html,design),!!phone);
+  });
+  ipcMain.handle('helm:renderBuild', (event,id:string,buildId:string,design:Appearance|undefined,phone:boolean)=>{
+    if(event.sender!==mainWindow?.webContents) throw Error('Desktop access required.');
+    const {html}=builder.snapshot(id,buildId);
+    return renderBuild(design ? styleApp(html,design) : html,!!phone);
+  });
+  ipcMain.handle('helm:buildApp', (e,id:string,request:BuildRequest)=>{
+    if (e.sender !== mainWindow?.webContents) throw new Error('Desktop access required.');
+    return builder.build(id,request);
+  });
+  ipcMain.handle('helm:stopBuild', (_,id:string)=>builder.cancel(id));
+  ipcMain.handle('helm:openBuild', async(e,id:string,buildId:string,action:string)=>{
+    if (!mainWindow || e.sender !== mainWindow.webContents) throw new Error('Desktop access required.');
+    if(action==='stop')return stopSite(id);
+    if(action==='folder')return shell.showItemInFolder(builder.read(id,buildId).file);
+    const {html,info}=builder.snapshot(id,buildId);
+    if (action==='preview') return previewApp(html,info);
+    if (action==='export'){
+      const result=await dialog.showSaveDialog(mainWindow,{defaultPath:'helm-app-'+info.id.slice(0,8)+'.zip',
+        title:'Export app without private data',filters:[{name:'App package',extensions:['zip']}]});
+      if(result.canceled||!result.filePath)return;
+      if(!result.filePath.toLowerCase().endsWith('.zip'))throw Error('Choose a .zip filename.');
+      fs.writeFileSync(result.filePath,archiveApp(html),{mode:0o600,flag:'wx'});
+      shell.showItemInFolder(result.filePath);
+      return;
+    }
+    if(action==='launch'){
+      if(svc.db.launchSettings(id).access==='off')throw Error('Project access is off.');
+      const current=live.get(id);
+      if(current?.id===buildId)return shell.openExternal(current.url);
+      if(launching.has(id))throw Error('Already starting this site.');
+      launching.add(id);
+      try{
+        const ok=await dialog.showMessageBox(mainWindow,{type:'question',message:'Run this app locally?',
+          detail:'Open this version in your browser. Its private server runs on this computer until stopped or Helm closes. Data is stored in a separate SQLite database per version. Only launch code you trust.'+
+            (current?' This will stop the previous version.':''),
+          buttons:['Cancel','Launch locally'],cancelId:0,defaultId:0});
+        if(!ok.response)return;
+        const dir=path.join(dataDir,'app-data');
+        fs.mkdirSync(dir,{recursive:true,mode:0o700});
+        const site=await startSite(html,path.join(dir,info.id+'.sqlite'));
+        if(!svc.db.getProject(id)||svc.db.launchSettings(id).access==='off'){site.stop();return;}
+        current?.stop();
+        live.set(id,{id:buildId,...site});
+        svc.relay.onChange();
+        return shell.openExternal(site.url);
+      } finally {launching.delete(id);}
+    }
+    throw new Error('Unknown build action.');
+  });
+  ipcMain.handle('helm:codeMap', (_, id: string) => readCodeMap(svc, id));
+  ipcMain.handle('helm:localUsage', (_, host: UsageHost) => localUsage(host));
+  ipcMain.handle('helm:summarizeLog', (_, input: string) => summarizeLog(input, svc.security));
   ipcMain.handle('helm:loadCanvas', (_, id: string) => ({
     board: svc.db.loadCanvas(id), hasObscura: Boolean(findProgram('obscura')),
   }));
@@ -142,13 +265,15 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     if (access === 'turbo') {
       const answer = await dialog.showMessageBox(mainWindow, {
         type: 'warning', message: 'Enable Turbo for ' + project.name + '?',
-        detail: 'Paired callers and project agents can run configured relay tools without another prompt. Project context can leave this machine and use quota. This setting persists until changed.',
+        detail: 'Paired callers and project agents can run configured relay tools without another prompt. Project context can leave this machine and use quota. Build can also save new apps without asking. This setting persists until changed.',
         buttons: ['Cancel', 'Enable Turbo'], cancelId: 0, defaultId: 0,
       });
       if (!answer.response) return;
     }
     svc.db.saveLaunchSettings(id, {...svc.db.launchSettings(id), access});
     if (access === 'off') {
+      builder.cancel(id);
+      stopSite(id);
       gateway?.pairPanel(id, false);
       svc.relay.cancelProject(id);
     }
@@ -199,6 +324,7 @@ function registerIpc(svc: HelmService, dataDir: string): void {
   ipcMain.handle('helm:relayState', (_, projectId: string) => {
     if (!svc.db.getProject(projectId)) throw new Error('Unknown project.');
     return {
+      detected: ['codex','claude','antigravity'].filter(host=>findProgram(host)),
       settings: svc.db.launchSettings(projectId),
       paired: gateway?.paired(projectId) ?? false,
       extension: path.join(app.isPackaged ? process.resourcesPath : app.getAppPath(), 'helm-panel'),
@@ -235,7 +361,7 @@ function registerIpc(svc: HelmService, dataDir: string): void {
   ipcMain.handle('helm:listProjects', () => svc.listProjects());
   ipcMain.handle('helm:createProject', (_e, input: CreateProjectInput) => svc.createProject(input));
   ipcMain.handle('helm:updateProject', (_e, projectId: string, patch) => svc.updateProject(projectId, patch));
-  ipcMain.handle('helm:deleteProject', (_e, projectId: string) => svc.deleteProject(projectId));
+  ipcMain.handle('helm:deleteProject', (_e, projectId: string) => { builder.cancel(projectId); stopSite(projectId); return svc.deleteProject(projectId); });
   ipcMain.handle('helm:getProjectState', (_e, projectId: string) => svc.getProjectState(projectId));
 
   ipcMain.handle('helm:saveAgent', (_e, input: SaveAgentInput) => svc.saveAgent(input));
@@ -448,7 +574,7 @@ async function runOptionalCaptureSmoke(win: BrowserWindow, svc: HelmService): Pr
         { name: '03-workflow.png', js: `(() => { document.querySelector('[data-tab="workflow"]')?.click(); })()` },
         { name: '04-workshop-drawer.png', js: `(() => { document.querySelector('[data-tab="head"]')?.click(); document.querySelector('[data-toggle="workshop"]')?.click(); })()` },
         { name: '05-benchmarks.png', js: `(() => { document.querySelector('.workshop-scrim')?.click(); document.querySelector('[data-tab="benchmarks"]')?.click(); })()` },
-        { name: '06-providers.png', js: `(() => { document.querySelector('[data-toggle="workshop"]')?.click(); setTimeout(() => { Array.from(document.querySelectorAll('aside button')).find((b) => b.textContent?.includes('Providers'))?.click(); }, 150); })()` },
+        { name: '06-providers.png', js: `(() => { document.querySelector('[data-toggle="workshop"]')?.click(); setTimeout(() => { Array.from(document.querySelectorAll('aside button')).find((b) => b.textContent?.includes('AI settings'))?.click(); }, 150); })()` },
       ]
     : [
         { name: '01-supervisor.png', js: `(() => { document.querySelector('[data-tab="supervisor"]')?.click(); })()` },
@@ -460,7 +586,7 @@ async function runOptionalCaptureSmoke(win: BrowserWindow, svc: HelmService): Pr
       await win.webContents.executeJavaScript(shot.js);
       await new Promise((r) => setTimeout(r, 900));
       const domState = await win.webContents.executeJavaScript(
-        `new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res({ supCls: document.querySelector('[data-tab="supervisor"]')?.className, hasSupShell: Boolean(document.querySelector('.sup-shell')), hasHeadShell: Boolean(document.querySelector('.head-shell')) }))))`
+        `new Promise((res) => requestAnimationFrame(() => requestAnimationFrame(() => res({ supCls: document.querySelector('[data-tab="supervisor"]')?.className, hasSupShell: Boolean(document.querySelector('.sup-shell')), hasHeadShell: Boolean(document.querySelector('.head-shell')?.getClientRects().length) }))))`
       );
       mark(`shot ${shot.name} dom=${JSON.stringify(domState)}`);
     }
@@ -498,6 +624,7 @@ app.whenReady().then(async () => {
   // Share the same SQLite DB instance for the OS-backed secret vault.
   const vaultDb = new HelmDB(dbPath);
   const vault = await ElectronSecretVault.create(vaultDb);
+  await initSyntax();
   service = new HelmService(dbPath, vault);
 
   // Close redundant handle & loopback gateway on shutdown.
