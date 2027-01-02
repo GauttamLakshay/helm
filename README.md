@@ -54,6 +54,16 @@ Open **More → Evolve → Skills**. Try the CSV export starter, edit it and sav
 
 Both MCP connectors expose `helm_skills`. With the CSV skill shared, try asking the connected assistant to call `helm_skills` with `{"query":"CSV export"}`. The Local Relay terminal command also accepts `skills "CSV export"`. A lookup returns up to three titles and 420-character excerpts. Empty results leave the assistant free to use other sources. The lookup cannot edit entries, record ratings or enable sharing.
 
+### Skill Forge · drafts, checks and version history
+
+Turn a good result into a versioned, reusable technique without spending model tokens. Open **More → Evolve → Review work** and choose **Turn into skill**, open any saved note, experiment or source and choose **Turn into skill**, pick **Draft in Forge** from a **Discover** review, or open **More → Evolve → Skills → New draft**.
+
+- **Private drafts first.** Drafts stay in your local database and never appear in Skills matching, Build or Hand off suggestions, or `helm_skills` until you explicitly review and approve them. Unknown facts and licenses stay blank.
+- **Static checks and sample validation.** Open **Checks & cases** to review lint findings (missing triggers, duplicate content, invalid links, unsafe instructions, embedded shell warnings, blank licenses, local paths and likely secrets) and test user-pasted sample outputs against deterministic `contains`, `contains all`, `not contains` or manual checks. Helm never executes Markdown shell commands.
+- **Optional assistant refinement.** Expand **Ask an assistant to tighten this draft** inside the editor to generate a redacted clipboard prompt you can review and paste into your preferred assistant. Nothing is sent automatically.
+- **Versions, diffs and rollback.** Choose **Revise** on an approved skill to work on a pending draft while the previous version stays active. Open **History** to compare any two revisions, inspect ratings recorded **for that specific version**, or roll back by recording a new version. Approving a revision or rolling back clears active ratings and stops temporary AI sharing.
+- **Backups.** Existing version-1 `.helmevolve` backups still verify and restore cleanly. When a project has Skill Forge revisions, Helm saves a version-2 `.helmevolve` backup including revision history and provenance while keeping ratings, private drafts and active sharing grants out of backups.
+
 ## Build an app from one prompt
 
 Choose **Build**, describe the app and click **Build app**. In Ask mode, confirm the new folder. You can use an empty project and leave AI disconnected for these examples.
