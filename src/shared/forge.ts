@@ -441,7 +441,8 @@ export function lintForgeSkill(params: {
 }): ForgeIssue[] {
   const { fields, body, rawMode, existingSkills = [], excludeSkillId, candidateDigest, hasSecretHit } = params;
   const issues: ForgeIssue[] = [];
-  const combined = `${fields.title}\n${body}\n${fields.sourceRef}\n${fields.sourceUrl}`;
+  const allFieldText = Object.values(fields).filter(Boolean).join('\n');
+  const combined = `${allFieldText}\n${body}`;
 
   if (!fields.title.trim()) {
     issues.push({ code: 'missing_title', severity: 'error', field: 'title', message: 'Add a short, clear name for this skill.' });
@@ -478,6 +479,7 @@ export function lintForgeSkill(params: {
   // Check URLs and markdown references.
   const refs: string[] = [];
   if (fields.sourceUrl.trim()) refs.push(fields.sourceUrl.trim());
+  if (fields.sourceRef.trim()) refs.push(fields.sourceRef.trim());
   for (const match of body.matchAll(/\[[^\]]*\]\(([^)\s]+)\)/g)) refs.push(match[1]);
   for (const ref of refs) {
     if (/^(?:javascript|data|vbscript|file):/i.test(ref) || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(ref)) {

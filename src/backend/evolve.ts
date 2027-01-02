@@ -137,11 +137,11 @@ export class EvolveStore {
   private put(project: string, note: Snapshot['entries'][number], id?: string) {
     const fields = [note.kind,note.title,note.body,note.source,note.updated,digest(note),Buffer.byteLength(JSON.stringify(note))+1];
     if (id !== undefined) {
-      if (note.kind === 'Skill') this.forgeHook?.beforeDirectEdit?.(project, id);
+      this.forgeHook?.beforeDirectEdit?.(project, id);
       const result = this.db.prepare(`UPDATE evolve_notes SET kind=?,title=?,body=?,source=?,updated=?,digest=?,bytes=?
         WHERE project=? AND id=?`).run(...fields,project,id);
       if (!result.changes) throw new Error('Entry no longer exists.');
-      if (note.kind === 'Skill') this.forgeHook?.afterDirectEdit?.(project, id);
+      this.forgeHook?.afterDirectEdit?.(project, id);
       return 1;
     }
     return Number(this.db.prepare(`INSERT INTO evolve_notes(kind,title,body,source,updated,digest,bytes,project,id)

@@ -211,6 +211,26 @@ export class SkillForge {
     }[];
   }
 
+  private revisionBytes(project: string) {
+    const row = this.sql
+      .prepare(
+        `SELECT coalesce(sum(
+          length(title) + length(body) + length(source) +
+          coalesce(length(fields_json), 0) + length(provenance_json) +
+          length(cases_json) + 256
+        ), 0) AS total
+         FROM skill_revisions WHERE project=?`
+      )
+      .get(project)!;
+    return Number(row.total);
+  }
+
+  private assertBackupBounds(project: string) {
+    if (this.db.evolve.size(project).bytes + this.revisionBytes(project) > MAX_PAYLOAD - 65536) {
+      throw new Error('Library and skill revision history exceed the 64 MiB backup limit.');
+    }
+  }
+
   /**
    * Ensures an approved skill in `evolve_notes` has an up-to-date immutable active revision.
    * Backfills pre-Forge skills and captures direct edits made outside Forge, migrating any
@@ -234,8 +254,8 @@ export class SkillForge {
     }
 
     const maxRow = this.sql
-      .prepare('SELECT coalesce(max(version), 0) AS v FROM skill_revisions WHERE skill_id=?')
-      .get(skillId)!;
+      .prepare('SELECT coalesce(max(version), 0) AS v FROM skill_revisions WHERE project=? AND skill_id=?')
+      .get(project, skillId)!;
     const nextVersion = Number(maxRow.v) + 1;
     const parsed = parseForgeMarkdown(note.title, note.body, note.source);
     const revId = randomUUID();
@@ -256,7 +276,7 @@ export class SkillForge {
       rawMode: !parsed.structured,
     });
 
-    this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE skill_id=?').run(skillId);
+    this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE project=? AND skill_id=?').run(project, skillId);
     this.sql
       .prepare(
         `INSERT INTO skill_revisions(
@@ -489,7 +509,12 @@ export class SkillForge {
           .get(project, skillId);
         if (!exists) throw new Error('Target skill no longer exists in this project.');
       }
-      if (baseRevisionId) {
+      if (!input.id && skillId) {
+        const active = this.syncSkill(project, skillId);
+        if (!baseRevisionId || baseRevisionId !== active.id) {
+          throw new Error('Start a revision from the current active version.');
+        }
+      } else if (baseRevisionId) {
         const base = this.sql
           .prepare('SELECT 1 FROM skill_revisions WHERE project=? AND id=? AND skill_id=?')
           .get(project, baseRevisionId, skillId ?? '');
@@ -501,7 +526,7 @@ export class SkillForge {
           .prepare('SELECT id, updated_at, skill_id, base_revision_id FROM skill_drafts WHERE project=? AND id=?')
           .get(project, input.id) as { id: string; updated_at: string; skill_id: string | null; base_revision_id: string | null } | undefined;
         if (!existing) throw new Error('Draft no longer exists.');
-        if (input.expectedUpdatedAt && existing.updated_at !== input.expectedUpdatedAt) {
+        if (!input.expectedUpdatedAt || existing.updated_at !== input.expectedUpdatedAt) {
           throw new Error('This draft changed elsewhere. Reopen it before saving.');
         }
         skillId = existing.skill_id;
@@ -739,7 +764,7 @@ export class SkillForge {
       if (draft.skillId) {
         skillId = draft.skillId;
         const active = this.syncSkill(project, skillId);
-        if (draft.baseRevisionId && active.id !== draft.baseRevisionId) {
+        if (!draft.baseRevisionId || active.id !== draft.baseRevisionId) {
           throw new Error('This skill changed after you started this revision. Reopen the draft to compare.');
         }
         // Snapshot outgoing ratings onto the outgoing active revision before evolve_notes update resets skill_results.
@@ -765,7 +790,7 @@ export class SkillForge {
         // Explicitly revoke sharing and clear active ratings even if only cases changed.
         this.clearShare(skillId);
         this.sql.prepare('DELETE FROM skill_results WHERE note=?').run(skillId);
-        this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE skill_id=?').run(skillId);
+        this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE project=? AND skill_id=?').run(project, skillId);
         parentRevisionId = active.id;
         version = Number(
           this.sql.prepare('SELECT coalesce(max(version),0) AS v FROM skill_revisions WHERE skill_id=?').get(skillId)!.v
@@ -780,9 +805,7 @@ export class SkillForge {
           .run(compiled.title, compiled.body, compiled.source, now, newDigest, bytes, project, skillId);
       }
 
-      if (this.db.evolve.size(project).bytes > MAX_PAYLOAD - 32768) {
-        throw new Error('Library exceeds the 64 MiB backup limit.');
-      }
+      this.assertBackupBounds(project);
 
       const revisionId = randomUUID();
       const provenance: ForgeProvenance = {
@@ -842,7 +865,7 @@ export class SkillForge {
     if (exists) this.sql.prepare('DELETE FROM shared_skills WHERE note=?').run(skillId);
   }
 
-  history(project: string, skillId: string): ForgeHistory {
+  history(project: string, skillId: string, guard: SecurityGuard = this.defaultGuard): ForgeHistory {
     const active = this.syncSkill(project, skillId);
     const rows = this.sql
       .prepare('SELECT * FROM skill_revisions WHERE project=? AND skill_id=? ORDER BY version DESC')
@@ -860,6 +883,7 @@ export class SkillForge {
         existingSkills: this.existingSkills(project),
         excludeSkillId: d.skillId,
         candidateDigest: digestOf('Skill', d.fields.title.trim(), d.compiledBody, d.compiledSource),
+        hasSecretHit: (t) => this.hasSecret(t, guard),
       });
       pendingDraft = {
         id: d.id,
@@ -902,7 +926,8 @@ export class SkillForge {
     project: string,
     skillId: string,
     targetRevisionId: string,
-    expectedActiveRevisionId: string
+    expectedActiveRevisionId: string,
+    guard: SecurityGuard = this.defaultGuard
   ): { revisionId: string; version: number } {
     this.assertProject(project);
     this.sql.exec('BEGIN IMMEDIATE');
@@ -919,6 +944,18 @@ export class SkillForge {
       if (target.id === active.id || (target.digest === active.digest && JSON.stringify(target.cases) === JSON.stringify(active.cases))) {
         throw new Error('This revision matches the current active version.');
       }
+      const rollbackFields = target.fields ?? parseForgeMarkdown(target.title, target.body, target.source).fields;
+      const rollbackIssues = lintForgeSkill({
+        fields: rollbackFields,
+        body: target.body,
+        rawMode: target.fields === null,
+        existingSkills: this.existingSkills(project),
+        excludeSkillId: skillId,
+        candidateDigest: target.digest,
+        hasSecretHit: (t) => this.hasSecret(t, guard),
+      });
+      const blocking = rollbackIssues.find((i) => i.severity === 'error');
+      if (blocking) throw new Error(blocking.message);
 
       // Preserve current active ratings on active revision before resetting.
       const currentRatings = this.sql
@@ -940,14 +977,12 @@ export class SkillForge {
            WHERE project=? AND id=? AND kind='Skill'`
         )
         .run(target.title, target.body, target.source, now, target.digest, bytes, project, skillId);
-      if (this.db.evolve.size(project).bytes > MAX_PAYLOAD - 32768) {
-        throw new Error('Library exceeds the 64 MiB backup limit.');
-      }
+      this.assertBackupBounds(project);
 
       // Never transfer ratings or active sharing onto the newly recorded rollback revision.
       this.sql.prepare('DELETE FROM skill_results WHERE note=?').run(skillId);
       this.clearShare(skillId);
-      this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE skill_id=?').run(skillId);
+      this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE project=? AND skill_id=?').run(project, skillId);
 
       const nextVersion =
         Number(this.sql.prepare('SELECT coalesce(max(version),0) AS v FROM skill_revisions WHERE skill_id=?').get(skillId)!.v) + 1;
@@ -1052,6 +1087,7 @@ export class SkillForge {
       .prepare("SELECT 1 FROM evolve_notes WHERE project=? AND id=? AND kind='Skill'")
       .get(project, skillId);
     if (exists) this.syncSkill(project, skillId);
+    else this.sql.prepare('UPDATE skill_revisions SET is_active=0 WHERE project=? AND skill_id=?').run(project, skillId);
   }
 
   /**
@@ -1122,26 +1158,37 @@ export class SkillForge {
 
       const versionToId = new Map<number, string>();
       const sorted = [...list].sort((a, b) => a.version - b.version);
+      const seenVersions = new Set<number>();
+      let chosenActiveId: string | null = null;
+      let highestMatchingId: string | null = null;
       for (const rev of sorted) {
+        if (seenVersions.has(rev.version)) {
+          throw new Error('Backup contains duplicate revision versions.');
+        }
+        seenVersions.add(rev.version);
         const expectedDigest = digestOf('Skill', rev.title, rev.body, rev.source);
-        if (expectedDigest !== rev.digest) continue;
+        if (expectedDigest !== rev.digest) {
+          throw new Error('Backup contains a damaged skill revision digest.');
+        }
         const id = randomUUID();
         versionToId.set(rev.version, id);
+        if (rev.digest === skillDigest) {
+          highestMatchingId = id;
+          if (rev.isActive) chosenActiveId = id;
+        }
         const parentId = rev.parentVersion !== null ? versionToId.get(rev.parentVersion) ?? null : null;
         const issues = lintForgeSkill({
           fields: rev.fields ?? parseForgeMarkdown(rev.title, rev.body, rev.source).fields,
           body: rev.body,
           rawMode: rev.fields === null,
         });
-        // Reset case lastResult and keep verification honest on cross-device restore?
-        // Preserve recorded verification metadata as provenance note only; never revive shares or scores.
         this.sql
           .prepare(
             `INSERT INTO skill_revisions(
               id, skill_id, project, version, parent_revision_id, is_active,
               title, body, source, digest, fields_json, provenance_json,
               checks_json, cases_json, verification_state, created_at, approved_at
-            ) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`
+            ) VALUES(?,?,?,?,?,0,?,?,?,?,?,?,?,?,?,?,?)`
           )
           .run(
             id,
@@ -1149,7 +1196,6 @@ export class SkillForge {
             project,
             rev.version,
             parentId,
-            rev.isActive && rev.digest === skillDigest ? 1 : 0,
             rev.title,
             rev.body,
             rev.source,
@@ -1163,6 +1209,10 @@ export class SkillForge {
             rev.approvedAt
           );
         added++;
+      }
+      const activeId = chosenActiveId ?? highestMatchingId;
+      if (activeId) {
+        this.sql.prepare('UPDATE skill_revisions SET is_active=1 WHERE project=? AND id=?').run(project, activeId);
       }
       // Guarantee an active row matching current skill digest if imported history lacked one.
       this.syncSkill(project, note.id);

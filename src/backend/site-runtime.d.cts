@@ -1,1 +1,1 @@
-export function startSite(html:string,file:string):Promise<{url:string;stop:()=>void}>;
+export function startSite(html:string,file:string):Promise<{url:string;stop:()=>Promise<void>}>;

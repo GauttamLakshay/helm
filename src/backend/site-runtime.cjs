@@ -82,13 +82,36 @@ async function startSite(html,file) {
       reply(200,JSON.stringify({version:version+1}));
     } catch {reply(400);}
   });
-  server.on('close',()=>db.close());
+  let dbClosed = false;
+  function closeDb() {
+    if (dbClosed) return;
+    dbClosed = true;
+    db.close();
+  }
   await new Promise((resolve,reject)=>{
     server.once('error',reject);
     server.listen(0,'127.0.0.1',resolve);
-  }).catch(err=>{db.close();throw err;});
+  }).catch(err=>{closeDb();throw err;});
   host='127.0.0.1:'+server.address().port;
-  return {url:'http://'+host+route,stop(){server.close();server.closeAllConnections();}};
+  let stopping = null;
+  function stop() {
+    if (stopping) return stopping;
+    stopping = new Promise((resolve, reject) => {
+      server.close((err) => {
+        try {
+          closeDb();
+        } catch (dbErr) {
+          return reject(err || dbErr);
+        }
+        if (err && err.code !== 'ERR_SERVER_NOT_RUNNING') return reject(err);
+        resolve();
+      });
+      server.closeIdleConnections?.();
+      server.closeAllConnections?.();
+    });
+    return stopping;
+  }
+  return {url:'http://'+host+route,stop};
 }
 module.exports={startSite};
 if(require.main===module){

@@ -15,7 +15,21 @@ const snapshotV2Schema = z.strictObject({
   created: z.iso.datetime(),
   entries: snapshotV1Schema.shape.entries,
   skillRevisions: z.array(revisionBackupSchema),
-});
+}).refine((data) => {
+  const seen = new Set<string>();
+  const activeCount = new Map<string, number>();
+  for (const rev of data.skillRevisions) {
+    const key = `${rev.skillDigest}:${rev.version}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    if (rev.isActive) {
+      const next = (activeCount.get(rev.skillDigest) ?? 0) + 1;
+      if (next > 1) return false;
+      activeCount.set(rev.skillDigest, next);
+    }
+  }
+  return true;
+}, { message: 'Backup contains duplicate or conflicting skill revisions.' });
 const maxFile = MAX_PAYLOAD + 1024 * 1024;
 export function checkPassword(value: string) {
   if (typeof value !== 'string' || value.trim().length < 12 || value.length > 512)
@@ -97,7 +111,7 @@ export async function saveBackup(store: EvolveStore, project: string, folder: st
     const copy = await readBackup(temp,password);
     const expectedRevs = snapshot.version === 2 ? snapshot.skillRevisions.length : 0;
     const copiedRevs = copy.version === 2 ? copy.skillRevisions.length : 0;
-    if (copy.entries.length !== snapshot.entries.length || copiedRevs !== expectedRevs) {
+    if (copy.version !== snapshot.version || copy.entries.length !== snapshot.entries.length || copiedRevs !== expectedRevs) {
       throw new Error('Backup validation failed.');
     }
     store.settings(project); // The project might have been removed during encryption.

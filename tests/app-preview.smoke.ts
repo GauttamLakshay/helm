@@ -32,7 +32,7 @@ app.whenReady().then(async()=>{
     await client.loadURL(server.url);
     assert.equal(await run("document.querySelector('#rows strong').textContent"),'Lunch');
     console.log('Design, SQLite write and reload OK');
-  }finally{client.destroy();server.stop();}
+  }finally{client.destroy();await server.stop();}
   const fixture = (code:string)=>prepareHtml('<html><head></head><body><button>Test</button><script>'+code+'</script></body></html>');
   const button = fixture('document.querySelector("button").onclick=e=>e.target.textContent="Done"').replace('<button>','<button data-helm-test>');
   assert.ok((await checkApp(button)).includes('Button changed visible text'));

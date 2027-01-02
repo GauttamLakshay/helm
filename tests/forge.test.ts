@@ -570,4 +570,104 @@ describe('Phase 5 — Skill Forge', () => {
     db.evolve.remove(a, app1.skillId);
     expect(() => db.forge.history(a, app1.skillId)).toThrow();
   });
+
+  it('enforces audit hardening: raw-mode metadata secrets, required optimistic tokens, kind toggles, rollback secret guard and tampered backup rejection', async () => {
+    const sg = new SecurityGuard();
+    sg.registerSecret('vault-secret-9999');
+
+    // 1) Secret hidden in metadata field while rawMode=true is caught and blocks approve.
+    const rawDraft = db.forge.saveDraft(a, {
+      sourceType: 'manual',
+      fields: blankForgeFields({
+        title: 'Raw metadata secret',
+        author: 'token=vault-secret-9999',
+        sourceRef: 'javascript:alert(1)',
+      }),
+      rawMode: true,
+      rawBody: 'Safe raw markdown body.',
+      cases: [],
+    }, sg);
+    const prev = db.forge.preview(a, {
+      id: rawDraft.id,
+      expectedUpdatedAt: rawDraft.updatedAt,
+      sourceType: rawDraft.sourceType,
+      fields: rawDraft.fields,
+      cases: rawDraft.cases,
+      rawMode: rawDraft.rawMode,
+      rawBody: rawDraft.rawBody,
+    }, sg);
+    expect(prev.issues.some((i) => i.code === 'likely_secret')).toBe(true);
+    expect(prev.issues.some((i) => i.code === 'invalid_reference')).toBe(true);
+    expect(() => db.forge.approveDraft(a, rawDraft.id, rawDraft.updatedAt, true, sg)).toThrow(/secret|credential/i);
+
+    // 2) Updating an existing draft without expectedUpdatedAt fails closed.
+    expect(() =>
+      db.forge.saveDraft(a, { id: rawDraft.id, sourceType: 'manual', fields: rawDraft.fields, rawMode: true, rawBody: 'x', cases: [] }, sg)
+    ).toThrow(/changed elsewhere/);
+
+    // 3) Clean skill creation + required baseRevisionId + kind toggle archives ratings & clears active flag.
+    const cleanDraft = db.forge.saveDraft(a, {
+      sourceType: 'manual',
+      fields: blankForgeFields({
+        title: 'Clean technique',
+        whenToUse: 'When testing audit invariants',
+        steps: 'Keep every revision immutable.',
+        howToVerify: 'Verify active revision matches digest.',
+      }),
+      cases: [],
+    });
+    const ok = db.forge.approveDraft(a, cleanDraft.id, cleanDraft.updatedAt, true, sg);
+    expect(() =>
+      db.forge.saveDraft(a, { skillId: ok.skillId, baseRevisionId: null, sourceType: 'skill', fields: cleanDraft.fields, cases: [] })
+    ).toThrow(/current active version/);
+    const bId = saveBuild(a);
+    const current = db.skills.read(a, ok.skillId);
+    db.skills.rate(a, current.id, current.updated, bId, 'helped');
+
+    // Pending revision carrying a registered secret shows errorCount in history(project, skillId, sg).
+    const revDraft = db.forge.createDraftFromEntry(a, ok.skillId);
+    db.forge.saveDraft(a, {
+      id: revDraft.id,
+      expectedUpdatedAt: revDraft.updatedAt,
+      sourceType: 'skill',
+      fields: { ...revDraft.fields, evidence: 'vault-secret-9999' },
+      cases: [],
+    }, sg);
+    expect(db.forge.history(a, ok.skillId, sg).pendingDraft?.errorCount).toBe(1);
+
+    // Toggling Skill -> Note preserves v1 rating and clears is_active.
+    db.evolve.save(a, { kind: 'Note', title: current.title, body: current.body, source: current.source }, current.id);
+    db.evolve.save(a, { kind: 'Skill', title: current.title, body: 'Changed after toggle.', source: current.source }, current.id);
+    const hist = db.forge.history(a, ok.skillId, sg);
+    expect(hist.revisions.filter((r) => r.isActive)).toHaveLength(1);
+    expect(hist.revisions.find((r) => r.version === 1)!.helped).toBe(1);
+
+    // 4) Rollback blocks reactivating a revision that now matches a registered secret.
+    const sgRollback = new SecurityGuard();
+    sgRollback.registerSecret('Keep every revision immutable.');
+    expect(() =>
+      db.forge.rollback(a, ok.skillId, hist.revisions.find((r) => r.version === 1)!.id, hist.activeRevisionId!, sgRollback)
+    ).toThrow(/secret|credential/i);
+
+    // 5) Tampered v2 backup digest rolls back the entire merge cleanly.
+    const snap = db.evolve.snapshot(a);
+    expect(snap.version).toBe(2);
+    if (snap.version === 2) {
+      const tampered = {
+        ...snap,
+        skillRevisions: snap.skillRevisions.map((r, i) => (i === 0 ? { ...r, body: 'TAMPERED' } : r)),
+      };
+      const targetProj = db.insertProject({
+        name: 'Target',
+        workspacePath: join(dir, 'target-tampered'),
+        operationMode: 'balanced',
+        defaultWorkflowMode: 'sequential',
+        budgetTokens: 100,
+        budgetUsd: 0,
+        testCommand: '',
+      }).id;
+      expect(() => db.evolve.merge(targetProj, tampered)).toThrow(/digest/);
+      expect(db.evolve.page(targetProj, '', 0).total).toBe(0);
+    }
+  });
 });

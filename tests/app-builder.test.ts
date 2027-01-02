@@ -162,10 +162,10 @@ describe('Single-prompt app builder',()=>{
       expect((await put({version:0,entries:[3]})).status).toBe(400);
       expect((await put(payload)).status).toBe(200);
       expect((await put(payload)).status).toBe(409);
-      server.stop();
+      await server.stop();
       server=await startSite(html,database);
       expect((await (await fetch(server.url+'data',{headers})).json())).toEqual({...payload,version:1});
-    }finally{server.stop();}
+    }finally{await server.stop();}
   });
 
   it('prevents parallel builds and supports cancellation',async()=>{

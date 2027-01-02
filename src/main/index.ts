@@ -158,11 +158,11 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     forgeDesktop(e).createDraftFromEntry(id, entryId));
   ipcMain.handle('helm:startForgeFromDiscovery', (e,id:string,key:string,entry:import('../shared/evolve').KnowledgeInput) =>
     forgeDesktop(e).createDraftFromDiscovery(id, key, entry));
-  ipcMain.handle('helm:skillHistory', (e,id:string,skillId:string) => forgeDesktop(e).history(id, skillId));
+  ipcMain.handle('helm:skillHistory', (e,id:string,skillId:string) => forgeDesktop(e).history(id, skillId, svc.security));
   ipcMain.handle('helm:diffSkillRevisions', (e,id:string,skillId:string,fromId:string,toId:string) =>
     forgeDesktop(e).diff(id, skillId, fromId, toId));
   ipcMain.handle('helm:rollbackSkill', (e,id:string,skillId:string,targetId:string,expectedActiveId:string) =>
-    forgeDesktop(e).rollback(id, skillId, targetId, expectedActiveId));
+    forgeDesktop(e).rollback(id, skillId, targetId, expectedActiveId, svc.security));
   ipcMain.handle('helm:forgeRefinementPrompt', (e,id:string,draftId:string,includeEvidence:boolean) =>
     forgeDesktop(e).refinementPrompt(id, draftId, includeEvidence, svc.security));
   const experience = svc.db.experience;
@@ -224,14 +224,19 @@ function registerIpc(svc: HelmService, dataDir: string): void {
     },
     progress:()=>svc.relay.onChange(),
   });
-  const live = new Map<string,{id:string;url:string;stop:()=>void}>();
+  const live = new Map<string,{id:string;url:string;stop:()=>Promise<void>}>();
   const launching=new Set<string>();
-  function stopSite(id:string) {
-    live.get(id)?.stop();
+  async function stopSite(id:string) {
+    const site=live.get(id);
     live.delete(id);
+    if(site)await site.stop();
     svc.relay.onChange();
   }
-  app.on('before-quit',()=>{for(const site of live.values()) site.stop();live.clear();});
+  app.on('before-quit',()=>{
+    const pending=[...live.values()];
+    live.clear();
+    for(const site of pending)void site.stop().catch(err=>console.error('[Helm] Failed to stop local app server:',err));
+  });
   ipcMain.handle('helm:buildState', (_,id:string)=>{
     const project = svc.db.getProject(id);
     if (!project) throw new Error('Unknown project.');
@@ -305,8 +310,8 @@ function registerIpc(svc: HelmService, dataDir: string): void {
         const dir=path.join(dataDir,'app-data');
         fs.mkdirSync(dir,{recursive:true,mode:0o700});
         const site=await startSite(html,path.join(dir,info.id+'.sqlite'));
-        if(!svc.db.getProject(id)||svc.db.launchSettings(id).access==='off'){site.stop();return;}
-        current?.stop();
+        if(!svc.db.getProject(id)||svc.db.launchSettings(id).access==='off'){await site.stop();return;}
+        if(current)await current.stop();
         live.set(id,{id:buildId,...site});
         svc.relay.onChange();
         return shell.openExternal(site.url);
